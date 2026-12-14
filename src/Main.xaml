@@ -1,0 +1,128 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="会译" Width="1030" Height="650" MinWidth="450" MinHeight="485" WindowStartupLocation="CenterScreen">
+  <Grid Background="#F3F5F0">
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <Border x:Name="HeaderBar" Background="#173F37" Padding="22,15">
+      <DockPanel LastChildFill="False">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+          <Image x:Name="Logo" Width="36" Height="36" RenderOptions.BitmapScalingMode="HighQuality"/>
+          <TextBlock Text="会译" FontSize="25" FontWeight="SemiBold" Foreground="#FFFFFF" Margin="11,0,0,1" VerticalAlignment="Center"/>
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button x:Name="Meetings" Content="会议记录" Background="#E4EFE5" BorderBrush="#E4EFE5" Foreground="#174A3D" FontSize="13" Margin="0,0,8,0"/>
+          <Button x:Name="Pin" Content="窗口置顶" Background="#244D44" BorderBrush="#517168" Foreground="#E1EFE6" FontSize="13" Margin="0,0,8,0" ToolTip="将会译保持在其他窗口上方"/>
+          <Button x:Name="Settings" Content="API 设置" Background="#E4EFE5" BorderBrush="#E4EFE5" Foreground="#174A3D" FontSize="13" FontWeight="SemiBold"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+    <StackPanel x:Name="CompactTabs" Grid.Row="1" Visibility="Collapsed" Orientation="Horizontal" Margin="17,12,17,0">
+      <Button x:Name="WriteTab" Content="键盘翻译" Margin="0,0,6,0"/><Button x:Name="ListenTab" Content="实时听译"/>
+    </StackPanel>
+    <Grid x:Name="Columns" Grid.Row="2" Margin="17,17,17,8">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="46*"/><ColumnDefinition Width="14"/><ColumnDefinition Width="54*"/></Grid.ColumnDefinitions>
+      <Border x:Name="WriteCard" Style="{StaticResource Card}">
+        <Grid>
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <DockPanel x:Name="WriteHeading" LastChildFill="False"><Border Style="{StaticResource Direction}" DockPanel.Dock="Right"><TextBlock Text="中 → 英" FontSize="12" FontWeight="SemiBold" Foreground="#356553"/></Border>
+            <TextBlock Text="键盘翻译" FontSize="23" FontWeight="SemiBold"/></DockPanel>
+          <TextBlock x:Name="SourceLabel" Grid.Row="1" Text="我想说" Style="{StaticResource Label}" Margin="0,22,0,8"/>
+          <Grid Grid.Row="2">
+            <TextBox x:Name="Input" AutomationProperties.Name="中文输入" FontSize="17" Padding="13,10" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Height="100"/>
+            <TextBlock x:Name="InputHint" Text="输入中文，或几个关键词…" IsHitTestVisible="False" Margin="14,13" FontSize="16" Foreground="#71837A" TextWrapping="Wrap"/>
+          </Grid>
+          <DockPanel x:Name="SubmitRow" Grid.Row="3" Margin="0,10,0,0" LastChildFill="False">
+            <Button x:Name="Translate" Content="译成口语" Style="{StaticResource Primary}" Padding="18,7" ToolTip="提交当前中文（Ctrl + Enter）"/>
+            <TextBlock Text="Ctrl + Enter" FontFamily="Segoe UI" FontSize="12" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="10,0,0,0"/>
+          </DockPanel>
+          <DockPanel x:Name="OutputRow" Grid.Row="4" Margin="0,12,0,5">
+            <TextBlock Text="英文口语" Style="{StaticResource Label}"/>
+            <Button x:Name="Copy" DockPanel.Dock="Right" Content="复制" Style="{StaticResource TextAction}" IsEnabled="False"/>
+            <TextBlock x:Name="WriteNotice" VerticalAlignment="Center" Margin="9,0,6,0" FontSize="12" Foreground="#6A5937" TextWrapping="Wrap"/>
+          </DockPanel>
+          <Border x:Name="SpokenBox" Grid.Row="5" Background="#ECF4EE" BorderBrush="#DCE8DE" BorderThickness="1" CornerRadius="9" Padding="15,12">
+            <Grid>
+              <ScrollViewer x:Name="SpokenScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                <TextBlock x:Name="Spoken" FontFamily="Inter, Segoe UI, Microsoft YaHei UI" FontSize="24" FontWeight="SemiBold" Foreground="#174B3D" TextWrapping="Wrap"/>
+              </ScrollViewer>
+              <TextBlock x:Name="OutputHint" Text="口语译文会显示在这里" IsHitTestVisible="False" FontSize="15" Foreground="#5A7364"/>
+            </Grid>
+          </Border>
+          <Border x:Name="ReadingBar" Grid.Row="6" Visibility="Collapsed" Height="84" Margin="0,8,0,0" Padding="2,3,2,0">
+            <Grid>
+              <TextBlock x:Name="ReadingPrompt" Text="指向英文单词，查看美式音标和拼音近读" FontSize="13" Foreground="{StaticResource Muted}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+              <ScrollViewer x:Name="ReadingDetails" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                <StackPanel>
+                  <WrapPanel>
+                    <TextBlock x:Name="ReadingWord" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,12,0"/>
+                    <TextBlock x:Name="ReadingIpa" AutomationProperties.Name="美式音标" FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="17" VerticalAlignment="Center" Foreground="#31574C" TextWrapping="Wrap"/>
+                  </WrapPanel>
+                  <TextBlock x:Name="ReadingBeats" FontSize="18" ToolTip="加粗的是重读音节" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                  <TextBlock x:Name="ReadingTip" FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                </StackPanel>
+              </ScrollViewer>
+            </Grid>
+          </Border>
+        </Grid>
+      </Border>
+      <Border x:Name="ListenCard" Grid.Column="2" Style="{StaticResource Card}">
+        <Grid>
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <DockPanel LastChildFill="False"><Border Style="{StaticResource Direction}" Background="#EEF1F8" DockPanel.Dock="Right"><TextBlock Text="英 → 中" FontSize="12" FontWeight="SemiBold" Foreground="#465A7D"/></Border>
+            <TextBlock Text="实时听译" FontSize="23" FontWeight="SemiBold"/></DockPanel>
+          <TextBlock Grid.Row="1" Text="音频来源" Style="{StaticResource Label}" Margin="0,22,0,8"/>
+          <Grid Grid.Row="2"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <ComboBox x:Name="Sources" AutomationProperties.Name="音频来源" VerticalContentAlignment="Center" Height="37" Padding="8,3" ToolTip="线上会议选择耳机或扬声器，线下会议选择麦克风。"/>
+            <Button x:Name="Listen" Grid.Column="1" Margin="9,0,0,0" Content="开始听译" Style="{StaticResource Primary}" MinWidth="93"/>
+          </Grid>
+          <Border Grid.Row="3" BorderThickness="0,0,0,1" BorderBrush="{StaticResource Rule}" Margin="0,15,0,0" Padding="0,0,0,11">
+            <DockPanel LastChildFill="False">
+              <TextBlock x:Name="ListenState" Text="待开始" Style="{StaticResource Label}" FontWeight="Normal" Margin="0,0,8,0"/>
+              <ProgressBar x:Name="Meter" Width="51" Height="5" Minimum="0" Maximum="100" VerticalAlignment="Center" BorderThickness="0" Background="#DAE4DD" Foreground="#2F9774" ToolTip="当前输入音量" AutomationProperties.Name="当前输入音量"/>
+              <TextBlock DockPanel.Dock="Right" Text="双语字幕" Style="{StaticResource Label}" FontWeight="Normal"/>
+            </DockPanel>
+          </Border>
+          <Grid Grid.Row="4">
+              <ListBox x:Name="Captions" BorderThickness="0" Background="Transparent" HorizontalContentAlignment="Stretch"
+                       VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
+                <ListBox.Template><ControlTemplate TargetType="ListBox">
+                  <ScrollViewer x:Name="CaptionViewport" CanContentScroll="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"><ItemsPresenter/></ScrollViewer>
+                </ControlTemplate></ListBox.Template>
+                <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
+                <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem">
+                  <Setter Property="Focusable" Value="False"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                  <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter/></ControlTemplate></Setter.Value></Setter>
+                </Style></ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate><DataTemplate>
+                  <Border BorderBrush="#E1E9E2" BorderThickness="0,0,0,1" Padding="1,12,7,12">
+                    <StackPanel>
+                      <TextBlock Text="{Binding Time}" FontSize="11" Foreground="#66796F" FontFamily="Segoe UI"/>
+                      <TextBlock Text="{Binding English}" TextWrapping="Wrap" FontSize="15" Foreground="#4E655B" Margin="0,3,0,0"/>
+                      <TextBlock Text="{Binding Chinese}" TextWrapping="Wrap" FontSize="19" FontWeight="SemiBold" Foreground="#183D31" Margin="0,3,0,0">
+                        <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding Chinese}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                      </TextBlock>
+                      <TextBlock Text="{Binding State}" TextWrapping="Wrap" FontSize="12" Foreground="#776449" Margin="0,4,0,0">
+                        <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding State}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                      </TextBlock>
+                      <Button Tag="RetryCaption" Content="重试中文翻译" Style="{StaticResource TextAction}" HorizontalAlignment="Left" Visibility="{Binding Retry, Converter={StaticResource BoolVisibility}}"/>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate></ListBox.ItemTemplate>
+              </ListBox>
+            <StackPanel x:Name="Empty" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="6,9" IsHitTestVisible="False">
+              <Border CornerRadius="14" Width="57" Height="49" Background="#EDF3EE" HorizontalAlignment="Center">
+                <Path Data="M 2,13 L 2,20 M 8,8 L 8,25 M 14,1 L 14,32 M 20,6 L 20,27 M 26,12 L 26,21" Stroke="#4D8469" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
+              <TextBlock x:Name="EmptyTitle" Text="等待开始听译" HorizontalAlignment="Center" FontSize="17" FontWeight="SemiBold" Margin="0,13,0,0"/>
+              <TextBlock x:Name="EmptyHint" Text="开始后，英文原句和中文译文会逐句出现。" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" Margin="0,5,0,0"/>
+            </StackPanel>
+          </Grid>
+          <TextBlock x:Name="ListenNotice" Grid.Row="5" TextWrapping="Wrap" Foreground="#965223" FontSize="13"/>
+        </Grid>
+      </Border>
+    </Grid>
+    <DockPanel Grid.Row="3" Margin="21,2,21,10" LastChildFill="True">
+      <Ellipse x:Name="KeyDot" Width="7" Height="7" Fill="#B48141" VerticalAlignment="Center" Margin="0,0,7,0"/>
+      <TextBlock x:Name="Status" FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+    </DockPanel>
+  </Grid>
+</Window>

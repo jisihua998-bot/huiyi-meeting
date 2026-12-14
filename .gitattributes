@@ -1,0 +1,8 @@
+.gitattributes text eol=lf
+.gitignore text eol=lf
+VERSION text eol=lf
+*.cs text eol=lf
+*.xaml text eol=lf
+*.ps1 text eol=lf
+*.py text eol=lf
+*.md text eol=lf

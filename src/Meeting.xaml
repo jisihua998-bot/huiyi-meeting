@@ -1,0 +1,142 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="会译 · 会议记录" Width="1050" Height="760" MinWidth="720" MinHeight="620" WindowStartupLocation="CenterScreen">
+  <Grid Background="#F3F5F0">
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <Border Background="#173F37" Padding="19,12">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <ComboBox x:Name="History" Width="232" DisplayMemberPath="Label" AutomationProperties.Name="历史会议" ToolTip="历史会议"/>
+          <Button x:Name="OpenMeeting" Content="打开记录" Margin="7,0,0,0"/>
+          <Button x:Name="BrowseMeeting" Content="打开旧目录…" Margin="7,0,0,0" ToolTip="选择已迁移会议目录里的 meeting.json"/>
+        </StackPanel>
+        <TextBlock Text="会议记录" FontSize="23" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center"/>
+      </DockPanel>
+    </Border>
+    <Border Grid.Row="1" Style="{StaticResource Card}" Margin="14,12,14,7" Padding="13">
+      <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="1*"/><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <StackPanel Margin="0,0,10,0">
+          <TextBlock Text="会议名称" Style="{StaticResource Label}" Margin="0,0,0,4"/>
+          <TextBox x:Name="MeetingTitle" MaxLength="90" AutomationProperties.Name="会议名称" Height="32" Padding="8,4"/>
+        </StackPanel>
+        <StackPanel Grid.Column="1" Margin="0,0,10,0">
+          <TextBlock Text="电脑播放声" Style="{StaticResource Label}" Margin="0,0,0,4"/>
+          <ComboBox x:Name="PlaybackInput" Height="32" AutomationProperties.Name="录音的播放设备"/>
+        </StackPanel>
+        <StackPanel Grid.Column="2" Margin="0,0,10,0">
+          <TextBlock Text="麦克风" Style="{StaticResource Label}" Margin="0,0,0,4"/>
+          <ComboBox x:Name="MicrophoneInput" Height="32" AutomationProperties.Name="录音的麦克风"/>
+        </StackPanel>
+        <Button x:Name="Record" Grid.Column="3" Content="开始录音" Style="{StaticResource Primary}" VerticalAlignment="Bottom" MinWidth="92"/>
+        <Button x:Name="ImportAudio" Grid.Row="1" Content="导入手机录音…" HorizontalAlignment="Left" Margin="0,8,0,0"/>
+        <CheckBox x:Name="Personal" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Content="双轨录音时，麦克风只录我" IsChecked="False" Margin="0,10,0,0"/>
+        <StackPanel Orientation="Horizontal" Grid.Row="1" Grid.Column="3" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,7,0,0">
+          <TextBlock Text="录音时长" FontSize="12" Foreground="#42665B" VerticalAlignment="Center" Margin="0,0,5,0"/>
+          <TextBlock x:Name="RecordTime" Text="00:00:00" FontFamily="Consolas" FontSize="19" FontWeight="SemiBold" Foreground="#195644" AutomationProperties.Name="录音时长"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+    <Border Grid.Row="2" Style="{StaticResource Card}" Margin="14,0,14,8" Padding="11,7">
+      <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="123"/><ColumnDefinition Width="54"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+          <Button x:Name="Play" Content="播放" Margin="0,0,5,0"/>
+          <Button x:Name="Pause" Content="停止"/>
+        </StackPanel>
+        <ComboBox x:Name="ReviewTrack" Grid.Column="1" DisplayMemberPath="Label" VerticalAlignment="Center" Height="29" AutomationProperties.Name="回听音轨"/>
+        <TextBlock x:Name="PlayTime" Grid.Column="2" Text="00:00:00" Style="{StaticResource Label}" HorizontalAlignment="Center"/>
+        <Slider x:Name="Timeline" Grid.Column="3" VerticalAlignment="Center" Minimum="0" Margin="6,0,10,0" AutomationProperties.Name="录音进度"/>
+        <Button x:Name="ShowFolder" Grid.Column="4" Content="打开文件夹" VerticalAlignment="Center"/>
+      </Grid>
+    </Border>
+    <TabControl x:Name="MeetingTabs" Grid.Row="3" Margin="14,0,14,1" Background="White" BorderBrush="#D7E1D9">
+      <TabItem x:Name="TranscriptTab" Header="逐字稿">
+        <Grid Margin="12">
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <DockPanel Margin="0,0,0,8">
+            <Button x:Name="Transcribe" DockPanel.Dock="Right" Content="生成逐字稿" Style="{StaticResource Primary}"/>
+            <ComboBox x:Name="SpeechChoice" DockPanel.Dock="Right" MinWidth="145" Height="30" VerticalAlignment="Center" VerticalContentAlignment="Center" Margin="0,0,6,0" SelectedIndex="0" AutomationProperties.Name="会后转写方式" ToolTip="云端转写将录音片段发给当前所选服务。离线转写使用本地说话人模型。">
+              <ComboBoxItem Content="本地 Whisper · 分发言人"/>
+              <ComboBoxItem x:Name="CloudSpeech" Content="云端原声 · 连续长段"/>
+            </ComboBox>
+            <TextBlock x:Name="TranscriptTitle" Text="先录音或打开一场会议" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+          </DockPanel>
+          <DockPanel Grid.Row="1" Margin="0,0,0,7">
+            <Button x:Name="Proofread" DockPanel.Dock="Right" Content="校对专业用词" ToolTip="使用当前 API 校对逐字稿，完成后可回听待确认的词。"/>
+            <Button x:Name="Glossary" DockPanel.Dock="Right" Content="本场术语表" Margin="0,0,6,0" ToolTip="可选。每行填写一个标准写法，保存后再校对。"/>
+            <TextBlock x:Name="ProofStatus" Style="{StaticResource Label}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+          </DockPanel>
+          <ListBox x:Name="Turns" Grid.Row="2" BorderBrush="#D7E1D9" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                   HorizontalContentAlignment="Stretch" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <Border BorderBrush="#E5EEE7" BorderThickness="0,0,0,1" Padding="8,5,8,8">
+                  <StackPanel>
+                    <TextBlock Text="{Binding Caption}" FontSize="12" FontWeight="SemiBold" Foreground="#42665B" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding Text}" Margin="0,3,0,0" FontSize="15" TextWrapping="Wrap"/>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <Grid x:Name="EditPanel" Grid.Row="3" Margin="0,9,0,0">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="1.25*"/><ColumnDefinition Width="1*"/><ColumnDefinition Width="1*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <StackPanel Margin="0,0,7,0">
+              <TextBlock Text="这句的发言人" Style="{StaticResource Label}"/>
+              <ComboBox x:Name="SpeakerChoice" DisplayMemberPath="Label" Height="30" Margin="0,3,0,0" AutomationProperties.Name="这句的发言人"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Margin="0,0,7,0">
+              <TextBlock Text="姓名" Style="{StaticResource Label}"/>
+              <TextBox x:Name="SpeakerName" MaxLength="60" Height="30" Margin="0,3,0,0" Padding="7,3" AutomationProperties.Name="发言人姓名"/>
+            </StackPanel>
+            <StackPanel Grid.Column="2" Margin="0,0,8,0">
+              <TextBlock Text="角色" Style="{StaticResource Label}"/>
+              <TextBox x:Name="SpeakerRole" MaxLength="60" Height="30" Margin="0,3,0,0" Padding="7,3" AutomationProperties.Name="发言人角色"/>
+            </StackPanel>
+            <Button x:Name="PlayTurn" Grid.Column="3" Content="回听这句" VerticalAlignment="Bottom"/>
+            <TextBox x:Name="TurnText" Grid.Row="1" Grid.ColumnSpan="3" Margin="0,6,8,0" Height="49" MaxLength="8000"
+                     TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="校对原话" Padding="7,4"/>
+            <Button x:Name="SaveEdit" Grid.Row="1" Grid.Column="3" Content="保存校对" VerticalAlignment="Center" ToolTip="确认本段文字及其中待回听的词。人工确认的文字会在后续校对中保留。"/>
+          </Grid>
+        </Grid>
+      </TabItem>
+      <TabItem x:Name="MinutesTab" Header="会后纪要">
+        <Grid Margin="12">
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+            <TextBlock x:Name="Provider" Style="{StaticResource Label}" MinWidth="78" VerticalAlignment="Center"/>
+            <Button x:Name="ProviderSettings" Content="API 设置" Margin="7,0,0,0"/>
+            <Button x:Name="AudioMinutes" Content="从录音生成纪要" Margin="7,0,0,0" Style="{StaticResource Primary}"/>
+            <Button x:Name="Summarize" Content="从逐字稿生成" Margin="7,0,0,0" ToolTip="先校对专业用词，再根据校对稿生成纪要。仅发送文字。"/>
+            <Button x:Name="OpenDrafts" Content="打开稿件" Margin="7,0,0,0" ToolTip="打开本场会议存放逐字稿与纪要的目录。"/>
+          </StackPanel>
+          <TextBlock x:Name="MinutesInfo" Grid.Row="1" Text="先生成逐字稿" Style="{StaticResource Label}" Margin="0,2,0,7" TextWrapping="Wrap"/>
+          <ListBox x:Name="MinuteItems" Grid.Row="2" BorderBrush="#D7E1D9" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                   HorizontalContentAlignment="Stretch" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <Border BorderBrush="#E5EEE7" BorderThickness="0,0,0,1" Padding="8,6,8,8">
+                  <StackPanel>
+                    <TextBlock Text="{Binding Heading}" FontSize="12" FontWeight="SemiBold" Foreground="#42665B" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding Text}" Margin="0,3,0,0" FontSize="15" TextWrapping="Wrap"/>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <DockPanel Grid.Row="3" Margin="0,7,0,0">
+            <Button x:Name="PlayEvidence" DockPanel.Dock="Right" Content="回听出处" Margin="8,0,0,0"/>
+            <ComboBox x:Name="Evidence" DisplayMemberPath="Caption" AutomationProperties.Name="纪要出处"/>
+          </DockPanel>
+        </Grid>
+      </TabItem>
+    </TabControl>
+    <DockPanel Grid.Row="4" Margin="16,4,16,9">
+      <Button x:Name="CancelWork" DockPanel.Dock="Right" Content="取消处理" Margin="6,0,0,0" Visibility="Collapsed"/>
+      <ProgressBar x:Name="Progress" DockPanel.Dock="Right" Width="81" Height="5" Margin="8,0,0,0" Minimum="0" Maximum="1" Visibility="Collapsed"/>
+      <TextBlock x:Name="MeetingStatus" Text="就绪" FontSize="13" VerticalAlignment="Center" Foreground="{StaticResource Muted}" TextWrapping="Wrap" MaxHeight="65"/>
+    </DockPanel>
+  </Grid>
+</Window>
