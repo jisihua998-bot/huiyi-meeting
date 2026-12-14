@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="会译" Manufacturer="会译项目" Version="$(var.AppVersion)"
+           Language="2052" Codepage="936" UpgradeCode="C14461D8-8B8B-43FD-B2D7-AB35A28D7648">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited" Platform="x64" SummaryCodepage="936"/>
+    <MajorUpgrade Schedule="afterInstallInitialize" DowngradeErrorMessage="这台电脑已安装更新版本的会译。"/>
+    <MediaTemplate EmbedCab="yes"/>
+    <Icon Id="HuiyiIcon" SourceFile="$(var.ProjectDir)\src\App.ico"/>
+    <Property Id="ARPPRODUCTICON" Value="HuiyiIcon"/>
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/jisihua998-bot/huiyi-meeting"/>
+    <Property Id="FRAMEWORKRELEASE">
+      <RegistrySearch Id="FindFramework" Root="HKLM" Key="SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full" Name="Release" Type="raw" Win64="yes"/>
+    </Property>
+    <Property Id="WINDOWSMAJOR">
+      <RegistrySearch Id="FindWindowsMajor" Root="HKLM" Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion" Name="CurrentMajorVersionNumber" Type="raw" Win64="yes"/>
+    </Property>
+    <Condition Message="会译需要 64 位 Windows 10 或更高版本，以及 .NET Framework 4.8 或更高版本。"><![CDATA[Installed OR (VersionNT64 AND WINDOWSMAJOR AND FRAMEWORKRELEASE >= "#528040")]]></Condition>
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramMenuFolder"/>
+      <Directory Id="LocalAppDataFolder">
+          <Directory Id="INSTALLFOLDER" Name="HuiyiMeetingApp">
+            <Component Id="HuiyiApplication" Guid="41EEEDB2-B60D-4724-B782-FA0404A70DF3" Win64="yes">
+              <File Id="HuiyiExe" Source="$(var.ProgramDir)\会译.exe"/>
+              <File Id="MeetingWorker" Source="$(var.ProgramDir)\meeting_worker.py"/>
+              <File Id="DictionaryLicense" Name="CMUdict-LICENSE.txt" Source="$(var.ProjectDir)\src\cmudict\LICENSE.txt"/>
+              <File Id="ModelNotices" Name="模型许可.txt" Source="$(var.ProjectDir)\installer\model-notices.txt"/>
+              <Shortcut Id="HuiyiStart" Directory="ProgramMenuFolder" Name="会译" Target="[#HuiyiExe]" WorkingDirectory="INSTALLFOLDER" Icon="HuiyiIcon"/>
+              <RemoveFolder Id="RemoveApplicationFolder" Directory="INSTALLFOLDER" On="uninstall"/>
+              <RegistryValue Root="HKCU" Key="Software\HuiyiMeeting\Installer" Name="Version" Type="string" Value="[ProductVersion]" KeyPath="yes"/>
+            </Component>
+          </Directory>
+      </Directory>
+    </Directory>
+    <Feature Id="Application" Title="会译" Level="1"><ComponentRef Id="HuiyiApplication"/></Feature>
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER"/>
+    <UIRef Id="WixUI_InstallDir"/>
+    <UI>
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Order="10">NOT Installed</Publish>
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="10">NOT Installed</Publish>
+    </UI>
+  </Product>
+</Wix>

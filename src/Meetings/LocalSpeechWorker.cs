@@ -15,24 +15,22 @@ namespace Huiyi
 
         internal static LocalSpeechWorker Installed()
         {
-            string engine = Environment.GetEnvironmentVariable("HUIYI_MEETING_ENGINE");
-            if (String.IsNullOrEmpty(engine)) engine = Path.Combine(MeetingFiles.ProductRoot(), "会议引擎");
-            return new LocalSpeechWorker(engine, Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "meeting_worker.py"));
+            return new LocalSpeechWorker(null, Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "meeting_worker.py"));
         }
         internal Task ImportAsync(string media, string destination, Action<string,double> progress, CancellationToken token)
         {
-            return RunToolAsync("--import-audio " + Quote(media) + " --output " + Quote(destination), progress, token);
+            return RunToolAsync(false, "--import-audio " + Quote(media) + " --output " + Quote(destination), progress, token);
         }
         internal Task PrepareCloudAsync(string meeting, string destination, Action<string,double> progress, CancellationToken token)
         {
-            return RunToolAsync("--prepare-cloud --meeting " + Quote(meeting) + " --output " + Quote(destination), progress, token);
+            return RunToolAsync(false, "--prepare-cloud --meeting " + Quote(meeting) + " --output " + Quote(destination), progress, token);
         }
         internal async Task<MeetingTranscript> RunAsync(MeetingArchive archive, Action<string,double> progress, CancellationToken token)
         {
             string output = Path.Combine(archive.Folder, "speech-" + Guid.NewGuid().ToString("N") + ".tmp");
             try
             {
-                await RunToolAsync("--meeting " + Quote(archive.Folder) + " --output " + Quote(output), progress, token).ConfigureAwait(false);
+                await RunToolAsync(true, "--meeting " + Quote(archive.Folder) + " --output " + Quote(output), progress, token).ConfigureAwait(false);
                 var result = MeetingFiles.Read<MeetingTranscript>(output);
                 if (result == null) throw new InvalidDataException("本地引擎没有返回逐字稿。");
                 result.Validate(archive.Manifest);
@@ -40,29 +38,30 @@ namespace Huiyi
             }
             finally { if (File.Exists(output)) File.Delete(output); }
         }
-        internal Task<LocalRealtimeWorker> OpenLiveAsync(CancellationToken token)
+        internal async Task<LocalRealtimeWorker> OpenLiveAsync(CancellationToken token)
         {
-            var info = StartInfo("--live");
+            var info = await StartInfoAsync(true,"--live",token).ConfigureAwait(false);
             info.RedirectStandardInput = true;
-            return LocalRealtimeWorker.OpenAsync(info, token);
+            return await LocalRealtimeWorker.OpenAsync(info, token).ConfigureAwait(false);
         }
-        private ProcessStartInfo StartInfo(string arguments)
+        private async Task<ProcessStartInfo> StartInfoAsync(bool local, string arguments, CancellationToken token)
         {
-                string python = Path.Combine(engineFolder, "runtime", "Scripts", "python.exe");
-                if (!File.Exists(python) || !File.Exists(script)) throw new MeetingError("找不到会议引擎。请完整解压迁移包。");
-                var info = new ProcessStartInfo(python, "-X utf8 -B " + Quote(script) + " --models " +
-                    Quote(Path.Combine(engineFolder, "models")) + " " + arguments) {
-                    UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = engineFolder,
-                    RedirectStandardOutput = true, RedirectStandardError = true,
-                    StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8 };
-                foreach (string key in new[] {"OPENAI_API_KEY","DEEPSEEK_API_KEY","HF_TOKEN","HUGGING_FACE_HUB_TOKEN"})
-                    info.EnvironmentVariables.Remove(key);
-                return info;
+            string engine = engineFolder ?? await EngineComponents.RequireAsync(local,token).ConfigureAwait(false);
+            string python = Path.Combine(engine, "runtime", "Scripts", "python.exe");
+            if (!File.Exists(python) || !File.Exists(script)) throw new MeetingError("找不到录音处理程序。请检查语音组件，或重新运行会译安装程序。");
+            string models = engineFolder == null ? EngineComponents.ModelFolder(engine) : Path.Combine(engine,"models");
+            var info = new ProcessStartInfo(python, "-X utf8 -B " + Quote(script) + " --models " + Quote(models) + " " + arguments) {
+                UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = engine,
+                RedirectStandardOutput = true, RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8 };
+            foreach (string key in new[] {"OPENAI_API_KEY","DEEPSEEK_API_KEY","HF_TOKEN","HUGGING_FACE_HUB_TOKEN"})
+                info.EnvironmentVariables.Remove(key);
+            return info;
         }
-        private Task RunToolAsync(string arguments, Action<string,double> progress, CancellationToken token)
+        private async Task RunToolAsync(bool local, string arguments, Action<string,double> progress, CancellationToken token)
         {
-            return Task.Run(delegate {
-                var info = StartInfo(arguments);
+            var info = await StartInfoAsync(local,arguments,token).ConfigureAwait(false);
+            await Task.Run(delegate {
                 using (var process = new Process {StartInfo = info})
                 {
                     var errors = new StringBuilder();
@@ -91,7 +90,7 @@ namespace Huiyi
                         if (process.ExitCode != 0) throw new MeetingError("音频处理未完成。" + errors.ToString().Trim());
                     }
                 }
-            }, token);
+            }, token).ConfigureAwait(false);
         }
         private static string Quote(string path)
         {

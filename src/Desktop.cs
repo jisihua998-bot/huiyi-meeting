@@ -228,6 +228,7 @@ namespace Huiyi
         {
             var dialog = Assets.Read<Window>("Settings.xaml");
             dialog.Owner = owner; dialog.Icon = Window.Icon;
+            ((Button)dialog.FindName("Components")).Click += delegate { EngineComponents.Show(dialog,null,CancellationToken.None); };
             var password = (PasswordBox)dialog.FindName("ApiKey");
             var remember = (CheckBox)dialog.FindName("Remember");
             var localSpeech = (CheckBox)dialog.FindName("LocalLiveSpeech");

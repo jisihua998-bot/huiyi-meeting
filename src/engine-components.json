@@ -1,0 +1,385 @@
+[
+  {
+    "Group": "runtime",
+    "Name": "Python 3.11.9",
+    "Kind": "zip",
+    "Target": "Scripts",
+    "Size": 11249023,
+    "Sha256": "009d6bf7e3b2ddca3d784fa09f90fe54336d5b60f0e0f305c37f400bf83cfd3b",
+    "Urls": [
+      "https://www.python.org/ftp/python/3.11.9/python-3.11.9-embed-amd64.zip",
+      "https://mirrors.huaweicloud.com/python/3.11.9/python-3.11.9-embed-amd64.zip"
+    ]
+  },
+  {
+    "Group": "runtime",
+    "Name": "av 18.1.1",
+    "Kind": "wheel",
+    "Target": "Lib/site-packages",
+    "Size": 28970805,
+    "Sha256": "2f93f859e0705abe2958889ef08699db44a3ff11964e1bbe2a6beb95a680e248",
+    "Urls": [
+      "https://files.pythonhosted.org/packages/a7/7a/0fbac30a189599d32a9cb8439b38b95521c091e041c3736d2a0c947c7f10/av-18.1.1-cp311-abi3-win_amd64.whl",
+      "https://pypi.tuna.tsinghua.edu.cn/packages/a7/7a/0fbac30a189599d32a9cb8439b38b95521c091e041c3736d2a0c947c7f10/av-18.1.1-cp311-abi3-win_amd64.whl"
+    ]
+  },
+  {
+    "Group": "runtime",
+    "Name": "Microsoft Visual C++ 运行库",
+    "Kind": "wheel",
+    "Target": "Lib/site-packages",
+    "Size": 1921911,
+    "Sha256": "aba7fbe71897d25ed53fbb7f391e9f50289378a8a9ae218ba18530c663448391",
+    "Urls": [
+      "https://files.pythonhosted.org/packages/ce/92/5a10262c2a489d5854f96d69e287923d6f720c4935dd26634deb7a5426e9/msvc_runtime-14.44.35112-cp311-cp311-win_amd64.whl",
+      "https://pypi.tuna.tsinghua.edu.cn/packages/ce/92/5a10262c2a489d5854f96d69e287923d6f720c4935dd26634deb7a5426e9/msvc_runtime-14.44.35112-cp311-cp311-win_amd64.whl"
+    ]
+  },
+  {
+    "Group": "local",
+    "Name": "certifi 2026.11.20",
+    "Kind": "wheel",
+    "Target": "site-packages",
+    "Size": 127913,
+    "Sha256": "7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f",
+    "Urls": [
+      "https://files.pythonhosted.org/packages/6d/39/5eec3296860b94ac20bb8ed807725b88f6adfab3f343df592afd975f5f86/certifi-2026.11.20-py3-none-any.whl",
+      "https://pypi.tuna.tsinghua.edu.cn/packages/6d/39/5eec3296860b94ac20bb8ed807725b88f6adfab3f343df592afd975f5f86/certifi-2026.11.20-py3-none-any.whl"
+    ]
+  },
+  {
+    "Group": "local",
+    "Name": "charset-normalizer 3.5.3",
+    "Kind": "wheel",
+    "Target": "site-packages",
+    "Size": 212879,
+    "Sha256": "cd5422fd4f8a7859846c9289e310dd95c0d1890c31819667942753e510f88f69",
+    "Urls": [
+      "https://files.pythonhosted.org/packages/50/92/529dd4a3af41874d0cac3c495ec9622c1457cbe7b8276fa8b767235ab8d2/charset_normalizer-3.5.3-cp311-cp311-win_amd64.whl",
+      "https://pypi.tuna.tsinghua.edu.cn/packages/50/92/529dd4a3af41874d0cac3c495ec9622c1457cbe7b8276fa8b767235ab8d2/charset_normalizer-3.5.3-cp311-cp311-win_amd64.whl"
+    ]
+  },
+  {
+    "Group": "local",
+    "Name": "colorama 0.4.6",
+    "Kind": "wheel",
+    "Target": "site-packages",
+    "Size": 25335,
+    "Sha256": "4f1d9991f5acc0ca119f9d443620b77f9d6b33703e51011c16baf57afb285fc6",
+    "Urls": [
+      "https://files.pythonhosted.org/packages/d1/d6/3965ed04c63042e047cb6a3e6ed1a63a35087b6a609aa3a15ed8ac56c221/colorama-0.4.6-py2.py3-none-any.whl",
+      "https://pypi.tuna.tsinghua.edu.cn/packages/d1/d6/3965ed04c63042e047cb6a3e6ed1a63a35087b6a609aa3a15ed8ac56c221/colorama-0.4.6-py2.py3-none-any.whl"
+    ]
+  },
+  {
+    "Group": "local",
+    "Name": "ctranslate2 4.9.2",
+    "Kind": "wheel",
+    "Target": "site-packages",
+    "Size": 23104641,
+    "Sha256": "477a3d3d903e2a5cdf596be1370164c13740bf4a85adce9c3bac7ca3d50e1595",
+    "Urls": [
+      "https://files.pythonhosted.org/packages/5a/5f/0abc74fb0dbed3bdbbf258d5010e231195577720b0d5a90105d7bc531196/ctranslate2-4.9.2-cp311-cp311-win_amd64.whl",
+      "https://pypi.tuna.tsinghua.edu.cn/packages/5a/5f/0abc74fb0dbed3bdbbf258d5010e231195577720b0d5a90105d7bc531196/ctranslate2-4.9.2-cp311-cp311-win_amd64.whl"
+    ]
+  },
+  {
+    "Group": "local",
+    "Name": "faster-whisper 1.2.1",
+    "Kind": "wheel",
+    "Target": "site-packages",
+    "Size": 1118909,
+    "Sha256": "79a66ad50688c0b794dd501dc340a736992a6342f7f95e5811be60b5224a26a7",
+    "Urls": [
+      "https://files.pythonhosted.org/packages/05/99/49ee85903dee060d9f08297b4a342e5e0bcfca2f027a07b4ee0a38ab13f9/faster_whisper-1.2.1-py3-none-any.whl",
+      "https://pypi.tuna.tsinghua.edu.cn/packages/05/99/49ee85903dee060d9f08297b4a342e5e0bcfca2f027a07b4ee0a38ab13f9/faster_whisper-1.2.1-py3-none-any.whl"
+    ]
+  },
+  {
+    "Group": "local",
+    "Name": "filelock 4.3.3",
+    "Kind": "wheel",
+    "Target": "site-packages",
+    "Size": 245561,
+    "Sha256": "a03c1dac54ffe24bd0e8478b37aa19d8f89186a9ccc90e2acac88ad809deb3b3",
+    "Urls": [
+      "https://files.pythonhosted.org/packages/89/27/26e0ff3ad56081f0b33527ca308ff7ca75bbb6783013f63ba4f1f6cfa894/filelock-4.3.3-py3-none-any.whl",
+      "https://pypi.tuna.tsinghua.edu.cn/packages/89/27/26e0ff3ad56081f0b33527ca308ff7ca75bbb6783013f63ba4f1f6cfa894/filelock-4.3.3-py3-none-any.whl"
+    ]
+  },
+  {
+    "Group": "local",
+    "Name": "flatbuffers 25.12.19",
+    "Kind": "wheel",
+    "Target": "site-packages",
+    "Size": 26661,
+    "Sha256": "7634f50c427838bb021c2d66a3d1168e9d199b0607e6329399f04846d42e20b4",
+    "Urls": [
+      "https://files.pythonhosted.org/packages/e8/2d/d2a548598be01649e2d46231d151a6c56d10b964d94043a335ae56ea2d92/flatbuffers-25.12.19-py2.py3-none-any.whl",
+      "https://pypi.tuna.tsinghua.edu.cn/packages/e8/2d/d2a548598be01649e2d46231d151a6c56d10b964d94043a335ae56ea2d92/flatbuffers-25.12.19-py2.py3-none-any.whl"
+    ]
+  },
+  {
+    "Group": "local",
+    "Name": "fsspec 2026.9.0",
+    "Kind": "wheel",
+    "Target": "site-packages",
+    "Size": 221738,
+    "Sha256": "8dd6e646e99ea382bd85f97a45e6b526a442d79423a7dc673f1e2756d05fcb5f",
+    "Urls": [
+      "https://files.pythonhosted.org/packages/6c/c0/a98505f18594f1bce828bb159cec0fcf9860562f1a2c85913409fc8f3d9e/fsspec-2026.9.0-py3-none-any.whl",
+      "https://pypi.tuna.tsinghua.edu.cn/packages/6c/c0/a98505f18594f1bce828bb159cec0fcf9860562f1a2c85913409fc8f3d9e/fsspec-2026.9.0-py3-none-any.whl"
+    ]
+  },
+  {
+    "Group": "local",
+    "Name": "huggingface-hub 0.26.5",
+    "Kind": "wheel",
+    "Target": "site-packages",
+    "Size": 447766,
+    "Sha256": "fb7386090bbe892072e64b85f7c4479fd2d65eea5f2543327c970d5169e83924",
+    "Urls": [
+      "https://files.pythonhosted.org/packages/44/5a/dc6af87c61f89b23439eb95521e4e99862636cfd538ae12fd36be5483e5f/huggingface_hub-0.26.5-py3-none-any.whl",
+      "https://pypi.tuna.tsinghua.edu.cn/packages/44/5a/dc6af87c61f89b23439eb95521e4e99862636cfd538ae12fd36be5483e5f/huggingface_hub-0.26.5-py3-none-any.whl"
+    ]
+  },
+  {
+    "Group": "local",
+    "Name": "idna 3.21",
+    "Kind": "wheel",
+    "Target": "site-packages",
+    "Size": 69750,
+    "Sha256": "387ab0bbea1ee7a196ea5b24eb007bad0242cc3127fe96713939942bc9e720d7",
+    "Urls": [
+      "https://files.pythonhosted.org/packages/1a/b2/3b613e8a32f9de30d202ae40031f4946248eb716797a3ecb4fc9d9610ef5/idna-3.21-py3-none-any.whl",
+      "https://pypi.tuna.tsinghua.edu.cn/packages/1a/b2/3b613e8a32f9de30d202ae40031f4946248eb716797a3ecb4fc9d9610ef5/idna-3.21-py3-none-any.whl"
+    ]
+  },
+  {
+    "Group": "local",
+    "Name": "numpy 2.4.6",
+    "Kind": "wheel",
+    "Target": "site-packages",
+    "Size": 12608406,
+    "Sha256": "1e254a00cdf42b1e4d5b3d68d33af63268d41340d8885df2ab6470f2e1500147",
+    "Urls": [
+      "https://files.pythonhosted.org/packages/c5/31/7fc6239c12bce7e931463251cca4426c465e1876ba3cc785402ef4dd8f4e/numpy-2.4.6-cp311-cp311-win_amd64.whl",
+      "https://pypi.tuna.tsinghua.edu.cn/packages/c5/31/7fc6239c12bce7e931463251cca4426c465e1876ba3cc785402ef4dd8f4e/numpy-2.4.6-cp311-cp311-win_amd64.whl"
+    ]
+  },
+  {
+    "Group": "local",
+    "Name": "onnxruntime 1.32.0",
+    "Kind": "wheel",
+    "Target": "site-packages",
+    "Size": 16695880,
+    "Sha256": "d7e0c45cc5f456ad7805e6dd256a7662736cda9c2fd17becae194eb3c2f6df72",
+    "Urls": [
+      "https://files.pythonhosted.org/packages/07/ff/c797464da311c580ec477077a5c65d7841599a46c35392b5978c0a5ae9a4/onnxruntime-1.32.0-cp311-cp311-win_amd64.whl",
+      "https://pypi.tuna.tsinghua.edu.cn/packages/07/ff/c797464da311c580ec477077a5c65d7841599a46c35392b5978c0a5ae9a4/onnxruntime-1.32.0-cp311-cp311-win_amd64.whl"
+    ]
+  },
+  {
+    "Group": "local",
+    "Name": "packaging 26.4",
+    "Kind": "wheel",
+    "Target": "site-packages",
+    "Size": 140049,
+    "Sha256": "81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2",
+    "Urls": [
+      "https://files.pythonhosted.org/packages/ba/7b/5504f91c9c2733f693d7759e50ede5d27119d4da7e5836c46d3b5ff81d56/packaging-26.4-py3-none-any.whl",
+      "https://pypi.tuna.tsinghua.edu.cn/packages/ba/7b/5504f91c9c2733f693d7759e50ede5d27119d4da7e5836c46d3b5ff81d56/packaging-26.4-py3-none-any.whl"
+    ]
+  },
+  {
+    "Group": "local",
+    "Name": "protobuf 7.36.2",
+    "Kind": "wheel",
+    "Target": "site-packages",
+    "Size": 456514,
+    "Sha256": "a300819d441e078a5608c0d3c709796bb548136058fda017ae51d425b44fd353",
+    "Urls": [
+      "https://files.pythonhosted.org/packages/8a/55/b77bda4e5e5f5971fb51b07663694690e9afdb9402136c16a522bd621cad/protobuf-7.36.2-cp310-abi3-win_amd64.whl",
+      "https://pypi.tuna.tsinghua.edu.cn/packages/8a/55/b77bda4e5e5f5971fb51b07663694690e9afdb9402136c16a522bd621cad/protobuf-7.36.2-cp310-abi3-win_amd64.whl"
+    ]
+  },
+  {
+    "Group": "local",
+    "Name": "PyYAML 6.0.4",
+    "Kind": "wheel",
+    "Target": "site-packages",
+    "Size": 161819,
+    "Sha256": "0db75f402e99c25239003a499c214a61947b4ef5312af34711d4c63e5c179318",
+    "Urls": [
+      "https://files.pythonhosted.org/packages/7f/c6/ffe94f3159f3543b1ea1702519e1e0a74a67f3a255c286c1f00d51780b82/pyyaml-6.0.4-cp311-cp311-win_amd64.whl",
+      "https://pypi.tuna.tsinghua.edu.cn/packages/7f/c6/ffe94f3159f3543b1ea1702519e1e0a74a67f3a255c286c1f00d51780b82/pyyaml-6.0.4-cp311-cp311-win_amd64.whl"
+    ]
+  },
+  {
+    "Group": "local",
+    "Name": "requests 2.34.2",
+    "Kind": "wheel",
+    "Target": "site-packages",
+    "Size": 73075,
+    "Sha256": "2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0",
+    "Urls": [
+      "https://files.pythonhosted.org/packages/a0/f4/c67b0b3f1b9245e8d266f0f112c500d50e5b4e83cb6f3b71b6528104182a/requests-2.34.2-py3-none-any.whl",
+      "https://pypi.tuna.tsinghua.edu.cn/packages/a0/f4/c67b0b3f1b9245e8d266f0f112c500d50e5b4e83cb6f3b71b6528104182a/requests-2.34.2-py3-none-any.whl"
+    ]
+  },
+  {
+    "Group": "local",
+    "Name": "setuptools 65.5.0",
+    "Kind": "wheel",
+    "Target": "site-packages",
+    "Size": 1232695,
+    "Sha256": "f62ea9da9ed6289bfe868cd6845968a2c854d1427f8548d52cae02a42b4f0356",
+    "Urls": [
+      "https://files.pythonhosted.org/packages/41/82/7f54bbfe5c247a8c9f78d8d1d7c051847bcb78843c397b866dba335c1e88/setuptools-65.5.0-py3-none-any.whl",
+      "https://pypi.tuna.tsinghua.edu.cn/packages/41/82/7f54bbfe5c247a8c9f78d8d1d7c051847bcb78843c397b866dba335c1e88/setuptools-65.5.0-py3-none-any.whl"
+    ]
+  },
+  {
+    "Group": "local",
+    "Name": "sherpa-onnx 1.13.4",
+    "Kind": "wheel",
+    "Target": "site-packages",
+    "Size": 2239901,
+    "Sha256": "04a82d79c13a4ce2bd9ccf51de93e83cbfc7bc50520c53e5e967565100d0724d",
+    "Urls": [
+      "https://files.pythonhosted.org/packages/7e/b1/ae1c113ac9c67dcabbed559f50950c7220a62e49e6b5acb4c2219ab22409/sherpa_onnx-1.13.4-cp311-cp311-win_amd64.whl",
+      "https://pypi.tuna.tsinghua.edu.cn/packages/7e/b1/ae1c113ac9c67dcabbed559f50950c7220a62e49e6b5acb4c2219ab22409/sherpa_onnx-1.13.4-cp311-cp311-win_amd64.whl"
+    ]
+  },
+  {
+    "Group": "local",
+    "Name": "sherpa-onnx-core 1.13.4",
+    "Kind": "wheel",
+    "Target": "site-packages",
+    "Size": 16450053,
+    "Sha256": "0a6949cf0fd83adb9fbcfdf5c27b8907a57f7b48626db703c7f6037be9b61764",
+    "Urls": [
+      "https://files.pythonhosted.org/packages/95/b0/c3d59ac76f3db873e41bd0cb4fc30b352a278da3289217985aaae3650211/sherpa_onnx_core-1.13.4-py3-none-win_amd64.whl",
+      "https://pypi.tuna.tsinghua.edu.cn/packages/95/b0/c3d59ac76f3db873e41bd0cb4fc30b352a278da3289217985aaae3650211/sherpa_onnx_core-1.13.4-py3-none-win_amd64.whl"
+    ]
+  },
+  {
+    "Group": "local",
+    "Name": "tokenizers 0.23.3",
+    "Kind": "wheel",
+    "Target": "site-packages",
+    "Size": 2872101,
+    "Sha256": "1f0823bb00c5fdc98e487354d54dd55a03848d61a1a0bf29a68c77f24f3b26c3",
+    "Urls": [
+      "https://files.pythonhosted.org/packages/d1/6c/24f074c9a0efb98e61b20aafe6b2641922d5db24e447d5d6daffd9e17555/tokenizers-0.23.3-cp310-abi3-win_amd64.whl",
+      "https://pypi.tuna.tsinghua.edu.cn/packages/d1/6c/24f074c9a0efb98e61b20aafe6b2641922d5db24e447d5d6daffd9e17555/tokenizers-0.23.3-cp310-abi3-win_amd64.whl"
+    ]
+  },
+  {
+    "Group": "local",
+    "Name": "tqdm 4.70.1",
+    "Kind": "wheel",
+    "Target": "site-packages",
+    "Size": 80199,
+    "Sha256": "c293e525e6fef9c20e8728fd4612df02a0aa31bb5fe91ecd93e123b1b7bffa73",
+    "Urls": [
+      "https://files.pythonhosted.org/packages/a7/03/921a3d3c75785aca9ebfbfcabfbc3a1be12e2ab5265deb026d55a5a3f83e/tqdm-4.70.1-py3-none-any.whl",
+      "https://pypi.tuna.tsinghua.edu.cn/packages/a7/03/921a3d3c75785aca9ebfbfcabfbc3a1be12e2ab5265deb026d55a5a3f83e/tqdm-4.70.1-py3-none-any.whl"
+    ]
+  },
+  {
+    "Group": "local",
+    "Name": "typing_extensions 4.16.0",
+    "Kind": "wheel",
+    "Target": "site-packages",
+    "Size": 45571,
+    "Sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8",
+    "Urls": [
+      "https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl",
+      "https://pypi.tuna.tsinghua.edu.cn/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl"
+    ]
+  },
+  {
+    "Group": "local",
+    "Name": "urllib3 2.8.0",
+    "Kind": "wheel",
+    "Target": "site-packages",
+    "Size": 135717,
+    "Sha256": "0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3",
+    "Urls": [
+      "https://files.pythonhosted.org/packages/92/9d/c4e665119135114480843e7ab388fa94d8480650450e6f8e26b70d323a4c/urllib3-2.8.0-py3-none-any.whl",
+      "https://pypi.tuna.tsinghua.edu.cn/packages/92/9d/c4e665119135114480843e7ab388fa94d8480650450e6f8e26b70d323a4c/urllib3-2.8.0-py3-none-any.whl"
+    ]
+  },
+  {
+    "Group": "local",
+    "Name": "Whisper small · config.json",
+    "Kind": "file",
+    "Target": "models/whisper-small/config.json",
+    "Size": 2370,
+    "Sha256": "b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828",
+    "Urls": [
+      "https://modelscope.cn/models/pengzhendong/faster-whisper-small/resolve/64d190b68b8763d051c645fb876ee6d41e73637b/config.json",
+      "https://huggingface.co/Systran/faster-whisper-small/resolve/536b0662742c02347bc0e980a01041f333bce120/config.json"
+    ]
+  },
+  {
+    "Group": "local",
+    "Name": "Whisper small · tokenizer.json",
+    "Kind": "file",
+    "Target": "models/whisper-small/tokenizer.json",
+    "Size": 2203239,
+    "Sha256": "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab",
+    "Urls": [
+      "https://modelscope.cn/models/pengzhendong/faster-whisper-small/resolve/64d190b68b8763d051c645fb876ee6d41e73637b/tokenizer.json",
+      "https://huggingface.co/Systran/faster-whisper-small/resolve/536b0662742c02347bc0e980a01041f333bce120/tokenizer.json"
+    ]
+  },
+  {
+    "Group": "local",
+    "Name": "Whisper small · vocabulary.txt",
+    "Kind": "file",
+    "Target": "models/whisper-small/vocabulary.txt",
+    "Size": 459861,
+    "Sha256": "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913",
+    "Urls": [
+      "https://modelscope.cn/models/pengzhendong/faster-whisper-small/resolve/64d190b68b8763d051c645fb876ee6d41e73637b/vocabulary.txt",
+      "https://huggingface.co/Systran/faster-whisper-small/resolve/536b0662742c02347bc0e980a01041f333bce120/vocabulary.txt"
+    ]
+  },
+  {
+    "Group": "local",
+    "Name": "Whisper small · model.bin",
+    "Kind": "file",
+    "Target": "models/whisper-small/model.bin",
+    "Size": 483546902,
+    "Sha256": "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671",
+    "Urls": [
+      "https://modelscope.cn/models/pengzhendong/faster-whisper-small/resolve/64d190b68b8763d051c645fb876ee6d41e73637b/model.bin",
+      "https://huggingface.co/Systran/faster-whisper-small/resolve/536b0662742c02347bc0e980a01041f333bce120/model.bin"
+    ]
+  },
+  {
+    "Group": "local",
+    "Name": "说话人分段",
+    "Kind": "file",
+    "Target": "models/speaker-segmentation.onnx",
+    "Size": 5992913,
+    "Sha256": "220ad67ca923bef2fa91f2390c786097bf305bceb5e261d4af67b38e938e1079",
+    "Urls": [
+      "https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0/resolve/9403a6902bb58e3d5ae8c7e77c3422de279db2e0/model.onnx",
+      "https://hf-mirror.com/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0/resolve/9403a6902bb58e3d5ae8c7e77c3422de279db2e0/model.onnx"
+    ]
+  },
+  {
+    "Group": "local",
+    "Name": "说话人识别",
+    "Kind": "file",
+    "Target": "models/speaker-embedding.onnx",
+    "Size": 39593762,
+    "Sha256": "f1ee61be04000b50392a63442e5dd9feaea7e81dddd494d3647cf1c3d88a1498",
+    "Urls": [
+      "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx"
+    ]
+  }
+]

@@ -98,7 +98,7 @@ namespace Huiyi
         internal static MeetingDesk Create(Preferences settings, Translator translator, Func<Window,string,bool> editSettings)
         {
             var worker = LocalSpeechWorker.Installed();
-            return new MeetingDesk(settings, Path.Combine(MeetingFiles.ProductRoot(), "会议记录"), CoreAudio.CaptureWave,
+            return new MeetingDesk(settings, MeetingFiles.UserLibrary(), CoreAudio.CaptureWave,
                 worker.RunAsync, new MinutesClient(translator), editSettings, worker);
         }
 

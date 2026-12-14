@@ -76,6 +76,14 @@ namespace Huiyi
             return ((long)timeSpan.TotalHours).ToString("D2") + ":" + timeSpan.Minutes.ToString("D2") + ":" + timeSpan.Seconds.ToString("D2");
         }
 
+        internal static string UserLibrary()
+        {
+            string library = Path.Combine(EngineComponents.UserFolder,"会议记录");
+            string previous = Path.Combine(ProductRoot(),"会议记录");
+            if (Directory.Exists(previous)) MeetingLibraries.Remember(library,previous);
+            return library;
+        }
+
         internal static string ProductRoot()
         {
             DirectoryInfo directoryInfo = new DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory);

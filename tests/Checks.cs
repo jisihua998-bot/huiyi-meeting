@@ -330,6 +330,7 @@ namespace Huiyi
                     Environment.SetEnvironmentVariable("OPENAI_API_KEY", null, EnvironmentVariableTarget.Process);
                     Environment.SetEnvironmentVariable("DEEPSEEK_API_KEY", null, EnvironmentVariableTarget.Process);
                     Audio(); TestPreferences(args[0]); await CheckSounds(); await Segments();
+                    await EngineChecks(args[0]);
                     await DesktopFlow(args[0], Provider.OpenAI);
                     await DesktopFlow(args[0], Provider.DeepSeek);
                     await DeepSeekFailureChecks();

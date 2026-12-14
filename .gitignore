@@ -8,6 +8,7 @@
 !/VERSION
 !/build.ps1
 !/package.ps1
+!/installer/
 !/使用说明.md
 !/开发文档.md
 !/版本记录.md

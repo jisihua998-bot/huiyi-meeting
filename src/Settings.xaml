@@ -2,7 +2,10 @@
         Title="API 设置 · 会译" Width="455" SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
   <Border Background="#FBFCF9" Padding="25">
     <StackPanel>
-      <TextBlock Text="API 设置" FontSize="23" FontWeight="SemiBold" Margin="0,0,0,7"/>
+      <DockPanel Margin="0,0,0,7">
+        <Button x:Name="Components" Content="语音组件…" DockPanel.Dock="Right" Style="{StaticResource TextAction}"/>
+        <TextBlock Text="API 设置" FontSize="23" FontWeight="SemiBold"/>
+      </DockPanel>
       <TextBlock Text="服务商" Style="{StaticResource Label}" Margin="0,7,0,5"/>
       <ComboBox x:Name="ServiceChoice" Height="37" VerticalContentAlignment="Center" AutomationProperties.Name="服务商"/>
       <TextBlock x:Name="ServiceHelp" TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13" Margin="0,6,0,14"/>
