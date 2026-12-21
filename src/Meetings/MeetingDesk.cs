@@ -225,12 +225,7 @@ namespace Huiyi
                 if (!Directory.Exists(archive.Drafts)) archive.SaveRawDraft();
                 Process.Start(new ProcessStartInfo(archive.Drafts) {UseShellExecute=true});
             }); };
-            Get<Button>("Glossary").Click += delegate { Try(delegate {
-                string path = archive.GlossaryFile;
-                if (!File.Exists(path)) MeetingFiles.WriteText(path, "");
-                Process.Start(new ProcessStartInfo("notepad.exe", "\"" + path + "\"") {UseShellExecute=false});
-                SetStatus("每行填写一个术语的标准写法。保存后，校对会使用这份术语表。");
-            }); };
+            Get<Button>("Glossary").Click += delegate { Try(EditTerms); };
             Get<Button>("Play").Click += delegate
             {
                 Try(PlayTimeline);
@@ -635,7 +630,9 @@ namespace Huiyi
                 var pending = meetingTranscript.PendingTerms().ToLookup(f => f.Id, f => f.Heard);
                 var proof = meetingTranscript.Proof;
                 stage = proof == null ? "已有逐字稿 · 待校对专业用词" :
-                    proof.Provider + " 已校对 " + proof.Findings.Count(f => f.Applied) + " 处 · " + pending.Sum(g => g.Count()) + " 处待回听";
+                    (proof.ManualOnly ? "" : proof.Provider + " 已校对 " + proof.Findings.Count(f => f.Applied && !f.Manual) + " 处 · ")
+                    + (proof.Findings.Any(f=>f.Manual) ? "人工指定 " + proof.Findings.Count(f=>f.Manual) + " 处 · " : "")
+                    + pending.Sum(g => g.Count()) + " 处待回听";
                 Dictionary<string, string> speakers = meetingTranscript.Speakers.ToDictionary((MeetingSpeaker speaker) => speaker.Id, (MeetingSpeaker speaker) => speaker.Label);
                 lines = meetingTranscript.Turns.Select((MeetingTurn turn) => new TranscriptLine
                 {
@@ -669,6 +666,28 @@ namespace Huiyi
             MeetingSpeaker meetingSpeaker = speakerChoice.SelectedItem as MeetingSpeaker;
             Get<TextBox>("SpeakerName").Text = ((meetingSpeaker == null || meetingSpeaker == addSpeaker) ? "" : meetingSpeaker.Name);
             Get<TextBox>("SpeakerRole").Text = ((meetingSpeaker == null || meetingSpeaker == addSpeaker) ? "" : meetingSpeaker.Role);
+        }
+
+        private void EditTerms()
+        {
+            if (Busy || closing || archive == null) return;
+            if (archive.Transcript == null)
+            {
+                TermSheet.OpenReferences(archive);
+                SetStatus("参考词每行一个，仅供 AI 参考。生成逐字稿后可在「术语对照」中指定具体改法。");
+                return;
+            }
+            player.Stop();
+            var before = archive.Transcript;
+            var selected = turns.SelectedItem as TranscriptLine;
+            var sheet = new TermSheet(archive, minutes.Terminology, settings, editSettings);
+            sheet.Window.Owner = Window;
+            sheet.Window.ShowDialog();
+            if (archive.Transcript != before)
+            {
+                ShowTranscript(selected == null ? null : selected.Turn.Id);
+                SetStatus("已按人工对照更新校对稿，原始逐字稿已保留。需要新纪要时点「从逐字稿生成」。");
+            }
         }
 
         private void SaveEdit()
@@ -729,7 +748,7 @@ namespace Huiyi
             Get<TextBlock>("Provider").Text = ProviderName;
             Get<ComboBoxItem>("CloudSpeech").Content = ProviderName + " 原声 · 连续长段";
             Get<Button>("AudioMinutes").ToolTip = "使用 " + ProviderName + " 听写原声、校对专业用词，再根据校对稿生成纪要。";
-            Get<Button>("Proofread").ToolTip = "使用 " + ProviderName + " 校对专业用词。人工确认的文字会保留。";
+            Get<Button>("Proofread").ToolTip = "使用 " + ProviderName + " 校对。复核时附上本场上版对应段落，保留已应用的术语和人工确认的发言。";
             Try(ShowMinutes);
         }
 
@@ -812,9 +831,9 @@ namespace Huiyi
             }, "1/3  正在准备原声逐字稿…");
         }
 
-        private async Task ProofStage(ApiProfile profile, CancellationToken token, bool selectedReviewer)
+        private async Task ProofStage(ApiProfile profile, CancellationToken token, bool selectedReviewer, bool recheck = false)
         {
-            await minutes.Terminology.EnsureAsync(archive, profile, msg => ReportWork(token, () => SetStatus("2/3  " + msg)), token, selectedReviewer);
+            await minutes.Terminology.EnsureAsync(archive, profile, msg => ReportWork(token, () => SetStatus("2/3  " + msg)), token, selectedReviewer, recheck);
             token.ThrowIfCancellationRequested();
             ShowTranscript(null);
         }
@@ -845,7 +864,7 @@ namespace Huiyi
                 if (includeMinutes) await WriteMinutes(connection, token);
                 else
                 {
-                    await ProofStage(connection, token, true);
+                    await ProofStage(connection, token, true, true);
                     SetStatus("校对逐字稿已保存，可以回听标注的词，也可以生成纪要。");
                 }
             }, "正在准备校对逐字稿…");
@@ -955,7 +974,10 @@ namespace Huiyi
             slider.IsEnabled = isEnabled2;
             Get<Button>("ShowFolder").IsEnabled = archive != null;
             Get<Button>("OpenDrafts").IsEnabled = flag3 && (flag || Directory.Exists(archive.Drafts));
-            Get<Button>("Glossary").IsEnabled = flag && archive != null;
+            var glossary = Get<Button>("Glossary");
+            glossary.IsEnabled = flag && archive != null;
+            glossary.Content = flag3 ? "术语对照…" : "术语参考…";
+            glossary.ToolTip = flag3 ? "填写正确写法，保存对照表后手动更新逐字稿。" : "可先提供参考词。生成逐字稿后，这里会变为术语对照表。";
             Get<Button>("Proofread").IsEnabled = flag && flag3;
             Get<Grid>("EditPanel").IsEnabled = flag && turns.SelectedItem != null;
             Get<Button>("ProviderSettings").IsEnabled = flag;

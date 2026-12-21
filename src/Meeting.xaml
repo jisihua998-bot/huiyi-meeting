@@ -65,7 +65,7 @@
           </DockPanel>
           <DockPanel Grid.Row="1" Margin="0,0,0,7">
             <Button x:Name="Proofread" DockPanel.Dock="Right" Content="校对专业用词" ToolTip="使用当前 API 校对逐字稿，完成后可回听待确认的词。"/>
-            <Button x:Name="Glossary" DockPanel.Dock="Right" Content="本场术语表" Margin="0,0,6,0" ToolTip="可选。每行填写一个标准写法，保存后再校对。"/>
+            <Button x:Name="Glossary" DockPanel.Dock="Right" Content="术语对照…" Margin="0,0,6,0" ToolTip="从原稿提取人名、机构、专有名词和缩写，填写正确写法后手动更新逐字稿。"/>
             <TextBlock x:Name="ProofStatus" Style="{StaticResource Label}" VerticalAlignment="Center" TextWrapping="Wrap"/>
           </DockPanel>
           <ListBox x:Name="Turns" Grid.Row="2" BorderBrush="#D7E1D9" ScrollViewer.HorizontalScrollBarVisibility="Disabled"

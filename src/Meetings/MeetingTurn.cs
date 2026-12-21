@@ -10,6 +10,7 @@ namespace Huiyi
 
         public string Text { get; set; }
         public string RawText { get; set; }
+        public string PriorText { get; set; }
         public string RawSpeaker { get; set; }
         public bool ManuallyConfirmed { get; set; }
 

@@ -29,6 +29,25 @@ namespace Huiyi
             }
         }
 
+        // A new recognizer can change every turn ID and boundary. Attach each old sentence
+        // to one overlapping turn on the same track as reference only, never as an edit.
+        internal void ReferencePrevious(MeetingTranscript previous)
+        {
+            foreach (var track in Turns.GroupBy(t=>t.Track))
+            {
+                var fresh=track.ToList();
+                int cursor=0;
+                foreach (var old in previous.Turns.Where(t=>t.Track==track.Key))
+                {
+                    while (cursor<fresh.Count && fresh[cursor].EndMs<=old.StartMs) cursor++;
+                    if (cursor==fresh.Count) break;
+                    var turn=fresh[cursor];
+                    if (turn.StartMs>=old.EndMs) continue;
+                    turn.PriorText=String.IsNullOrEmpty(turn.PriorText) ? old.Text : turn.PriorText+"\n"+old.Text;
+                }
+            }
+        }
+
         internal IEnumerable<TermFinding> PendingTerms()
         {
             if (Proof == null) return Enumerable.Empty<TermFinding>();

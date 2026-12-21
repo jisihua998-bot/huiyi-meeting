@@ -312,6 +312,7 @@ namespace Huiyi
             if (Transcript != null)
             {
                 fresh.Revision = checked(Transcript.Revision + 1);
+                fresh.ReferencePrevious(Transcript);
                 var snapshot = Path.Combine(Folder, "历次转写", "rev-" + Transcript.Revision + "-" + Guid.NewGuid().ToString("N").Substring(0, 8));
                 Directory.CreateDirectory(snapshot);
                 foreach (var name in new[] { "transcript.json", "逐字稿.txt", "minutes-DeepSeek.json", "minutes-GPT.json", "会议纪要-DeepSeek.md", "会议纪要-GPT.md" })

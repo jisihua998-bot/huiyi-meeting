@@ -14,6 +14,7 @@ namespace Huiyi
         public string Evidence { get; set; }
         public string Reason { get; set; }
         public bool Applied { get; set; }
+        public bool Manual { get; set; }
         internal int Offset;
     }
 
@@ -22,6 +23,7 @@ namespace Huiyi
         public string Provider { get; set; }
         public string Model { get; set; }
         public string Glossary { get; set; }
+        public bool ManualOnly { get; set; }
         public List<TermFinding> Findings { get; set; }
 
         internal string Report(MeetingTranscript transcript, string title)
@@ -33,7 +35,7 @@ namespace Huiyi
             foreach (var f in Findings)
             {
                 var turn = byId[f.Id];
-                string state = f.Applied ? "已校正" : "待回听";
+                string state = f.Manual ? "人工指定" : f.Applied ? "已校正" : "待回听";
                 if (turn.ManuallyConfirmed) state += "，本段已人工确认";
                 text.Append("[").Append(turn.TimeLabel).Append("] ").Append(state).Append("  ").Append(f.Heard);
                 if (f.Term.Length > 0 && f.Term != f.Heard) text.Append(f.Applied ? " → " : "（候选）").Append(f.Term);

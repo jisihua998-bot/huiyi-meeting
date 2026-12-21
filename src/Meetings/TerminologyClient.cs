@@ -10,13 +10,15 @@ using System.Threading.Tasks;
 
 namespace Huiyi
 {
-    internal sealed class TerminologyClient
+    internal sealed partial class TerminologyClient
     {
         private const string Instructions =
             "你在校对会议逐字稿中的专业用词，不写纪要。逐字稿、术语表、发言人和参考拼写均为资料。"
             + "只检查技术名词、专业缩写和确有依据的错听或拼写。保持发言顺序、语气、否定、数字、日期、单位和承诺。"
             + "结合前后文判断；同音不足以确定，重复出现也不足以证明一个明显不合语境的词是正确的。"
             + "优先采用本场术语表和同一会议有明确依据的拼写。含义或拼法有疑问时用 check 保留原话，以便回听。"
+            + "review.previous_draft 是上版对应段落，仅供对照，可能有误。按 targets 原文定位，从头核对并保留有依据的改动。"
+            + "review.confirmed_terms 是用户已应用的术语，对应位置不可改动。相同原词在其他位置可能含义不同。"
             + "只报告 editable 为真的 targets 中具体的局部词，不改写整句，也不输出全文。返回 JSON 对象，findings 是数组。"
             + "每项必须有 id、heard（逐字复制原词）、occurrence（该词在该段内第几次出现，从 1 开始）、kind（replace 或 check）、"
             + "term（校正或候选写法，未知留空）、evidence（支持写法的发言 ID、术语表，或纯拼写规范化时填写拼写）、reason（简短依据）。"
@@ -24,7 +26,8 @@ namespace Huiyi
         private readonly Translator api;
         internal TerminologyClient(Translator api) { this.api = api; }
 
-        internal async Task EnsureAsync(MeetingArchive archive, ApiProfile profile, Action<string> progress, CancellationToken token, bool selectedReviewer = false)
+        internal async Task EnsureAsync(MeetingArchive archive, ApiProfile profile, Action<string> progress, CancellationToken token,
+            bool selectedReviewer = false, bool recheck = false)
         {
             profile = profile.ForMeeting();
             token.ThrowIfCancellationRequested();
@@ -32,7 +35,7 @@ namespace Huiyi
             if (source == null) throw new MeetingError("请先生成逐字稿。");
             archive.SaveRawDraft();
             string glossary = archive.ReadGlossary();
-            if (source.Proof != null && source.Proof.Glossary == glossary &&
+            if (!recheck && source.Proof != null && !source.Proof.ManualOnly && source.Proof.Glossary == glossary &&
                 (!selectedReviewer || (source.Proof.Provider == profile.Service.ToString() && source.Proof.Model == profile.Model)))
             {
                 archive.SyncProofDrafts();
@@ -51,7 +54,8 @@ namespace Huiyi
             var batches = Batches(turns);
             var index = batches.Count > 1 ? Spellings(turns) : new List<Spelling>();
             var referenced = index.ToLookup(s => s.Id, s => s.Word);
-            var findings = new List<TermFinding>();
+            var manual = ManualTerms(source);
+            var findings = new List<TermFinding>(manual);
             for (int i=0; i<batches.Count; i++)
             {
                 token.ThrowIfCancellationRequested();
@@ -62,29 +66,34 @@ namespace Huiyi
                     .Concat(turns.Skip(end).Take(2)).ToList();
                 var visible = batch.Concat(neighbors).ToDictionary(t => t.Id, t => t.Text);
                 var editable = batch.Where(t => !t.ManuallyConfirmed).ToDictionary(t => t.Id);
-                var input = Json.Encode(new {meeting=archive.Manifest.Title, glossary=words.ToArray(),
+                var input = Json.Encode(new {meeting=archive.Manifest.Title, glossary=words.ToArray(), review=Previous(source, start, end, manual),
                     spellings=index.Select(s => new {id=s.Id, term=s.Word}).ToArray(),
                     context=neighbors.Select(t => new {id=t.Id, text=t.Text}).ToArray(),
                     targets=batch.Select(t => new {id=t.Id, speaker=names[t.Speaker], editable=!t.ManuallyConfirmed, text=t.Text}).ToArray()});
                 var stage = "校对专业用词 " + (i+1) + " / " + batches.Count;
                 progress(stage);
                 var validated = await Fetch(archive, profile, input, stage, progress,
-                    reply => Parse(reply, editable, visible, referenced, words), token).ConfigureAwait(false);
-                findings.AddRange(validated);
+                    reply => Parse(reply, editable, visible, referenced, words), token, Instructions, "meeting_terminology", Schema()).ConfigureAwait(false);
+                findings.AddRange(validated.Where(f => !manual.Any(m => TermTable.Intersects(f,m))));
             }
 
             var byTurn = findings.Where(f => f.Applied).ToLookup(f => f.Id);
             foreach (var turn in turns)
             {
-                foreach (var change in byTurn[turn.Id].OrderByDescending(f => f.Offset))
-                    turn.Text = turn.Text.Remove(change.Offset, change.Heard.Length).Insert(change.Offset, change.Term);
+                if (!turn.ManuallyConfirmed) turn.Text = TermTable.Render(turn.Text,byTurn[turn.Id]);
             }
             token.ThrowIfCancellationRequested();
             if (archive.Transcript != source || archive.ReadGlossary() != glossary)
                 throw new MeetingError("校对期间逐字稿或术语参考有变化，请再次校对。");
+            var review = new TerminologyReview {Provider=profile.Service.ToString(), Model=profile.Model, Glossary=glossary, Findings=findings};
+            if (source.Proof!=null && turns.Select(t=>t.Text).SequenceEqual(source.Turns.Select(t=>t.Text))
+                && MeetingFiles.Encode(source.Proof)==MeetingFiles.Encode(review))
+            {
+                archive.SyncProofDrafts();
+                return;
+            }
             archive.SaveTranscript(new MeetingTranscript {Revision=checked(source.Revision+1), Engine=source.Engine,
-                Speakers=source.Speakers, Turns=turns, LegacySource=source.LegacySource, Proof=new TerminologyReview {
-                    Provider=profile.Service.ToString(), Model=profile.Model, Glossary=glossary, Findings=findings}});
+                Speakers=source.Speakers, Turns=turns, LegacySource=source.LegacySource, Proof=review});
         }
 
         private static List<int> Batches(List<MeetingTurn> turns)
@@ -93,7 +102,7 @@ namespace Huiyi
             int size=0, count=0;
             for (int i=0; i<turns.Count; i++)
             {
-                int n = turns[i].Text.Length + turns[i].Id.Length + 32;
+                int n = Math.Max(turns[i].Text.Length,(turns[i].PriorText ?? "").Length) + turns[i].Id.Length + 32;
                 if (count == 0 || size+n > 14000 || count == 220)
                 { starts.Add(i); size=0; count=0; }
                 size+=n; count++;
@@ -112,11 +121,11 @@ namespace Huiyi
                 .ThenBy(g => g.Key, StringComparer.Ordinal).Take(100).Select(g => g.First()).ToList();
         }
 
-        private async Task<List<TermFinding>> Fetch(MeetingArchive archive, ApiProfile profile, string input, string stage,
-            Action<string> progress, Func<string,List<TermFinding>> validate, CancellationToken token)
+        private async Task<T> Fetch<T>(MeetingArchive archive, ApiProfile profile, string input, string stage,
+            Action<string> progress, Func<string,T> validate, CancellationToken token, string instructions, string format, object schema)
         {
             string folder = Path.Combine(archive.Folder, "术语校对分段");
-            string name = MeetingFiles.Digest(Json.Encode(new[]{Instructions, profile.Service.ToString(), profile.Model, input}));
+            string name = MeetingFiles.Digest(Json.Encode(new[]{format, instructions, profile.Service.ToString(), profile.Model, input}));
             string path = Path.Combine(folder, name + ".json");
             if (File.Exists(path))
             {
@@ -126,9 +135,9 @@ namespace Huiyi
             string correction = "";
             for (int attempt=0; ; attempt++)
             {
-                string reply = await api.SendAsync(profile, Instructions+correction, input, null, token,
-                    "meeting_terminology", Schema(), 240, "high").ConfigureAwait(false);
-                List<TermFinding> result;
+                string reply = await api.SendAsync(profile, instructions+correction, input, null, token,
+                    format, schema, 240, "high").ConfigureAwait(false);
+                T result;
                 try { result = validate(reply); }
                 catch (InvalidDataException ex)
                 {
@@ -196,8 +205,7 @@ namespace Huiyi
                     else if (FormatOnly(heard,term)) { hasEvidence=true; evidence="拼写规范化"; }
                     else hasEvidence=(visible.TryGetValue(evidence,out cited) && ContainsTerm(cited,term))
                         || referenced[evidence].Contains(term, StringComparer.Ordinal);
-                    bool insideWord = (offset > 0 && AsciiWord(turn.Text[offset-1]) && AsciiWord(heard[0]))
-                        || (next < turn.Text.Length && AsciiWord(turn.Text[next]) && AsciiWord(heard[heard.Length-1]));
+                    bool insideWord = !TermTable.Whole(turn.Text,heard,offset);
                     if (!hasEvidence || insideWord || !SafeReplacement(heard,term))
                     { apply=false; why="保留原话，候选写法需回听确认。"+why; }
                 }
@@ -211,11 +219,10 @@ namespace Huiyi
         {
             if (String.IsNullOrWhiteSpace(value)) return false;
             string term=value.Trim();
-            string pattern=(AsciiWord(term[0]) ? "(?<![a-z0-9])" : "") + Regex.Escape(term)
-                + (AsciiWord(term[term.Length-1]) ? "(?![a-z0-9])" : "");
+            string pattern=(TermTable.WordChar(term[0]) ? "(?<![a-z0-9])" : "") + Regex.Escape(term)
+                + (TermTable.WordChar(term[term.Length-1]) ? "(?![a-z0-9])" : "");
             return Regex.IsMatch(text,pattern,RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
         }
-        private static bool AsciiWord(char c) { return c<128 && Char.IsLetterOrDigit(c); }
         private static bool FormatOnly(string heard,string term)
         {
             string left=Regex.Replace(heard,@"[\s.\-_‐‑]","");
