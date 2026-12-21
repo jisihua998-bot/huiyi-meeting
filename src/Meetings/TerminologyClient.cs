@@ -26,6 +26,7 @@ namespace Huiyi
 
         internal async Task EnsureAsync(MeetingArchive archive, ApiProfile profile, Action<string> progress, CancellationToken token, bool selectedReviewer = false)
         {
+            profile = profile.ForMeeting();
             token.ThrowIfCancellationRequested();
             var source = archive.Transcript;
             if (source == null) throw new MeetingError("请先生成逐字稿。");

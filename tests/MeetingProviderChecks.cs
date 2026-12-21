@@ -40,12 +40,14 @@ namespace Huiyi
 
         private sealed class OutlineFixture : HttpMessageHandler
         {
+            internal readonly List<string> Models = new List<string>();
             internal readonly Dictionary<string,string> Prompts = new Dictionary<string,string>();
             internal int Audits;
             internal int ProofCalls;
             protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken token)
             {
                 var data = Json.Read(await req.Content.ReadAsStringAsync());
+                Models.Add(Json.Str(data,"model"));
                 var format = Json.Obj(Json.Obj(data,"text"),"format");
                 string name = Json.Str(format,"name");
                 if (name == "meeting_terminology") { ProofCalls++; return MeetingResponse("{\"findings\":[]}"); }
@@ -80,7 +82,7 @@ namespace Huiyi
 
         private static async Task MeetingProviderChecks(string root)
         {
-            var open = new ApiProfile(Provider.OpenAI,"open-fixture");
+            var open = new ApiProfile(Provider.OpenAI,"open-fixture","gpt-6-luna",false,"gpt-6.2-sol");
             var deep = new ApiProfile(Provider.DeepSeek,"deep-fixture");
             string cacheDir=Path.Combine(root,"speech-services","云端转写分段");
             Directory.CreateDirectory(cacheDir);
@@ -121,7 +123,19 @@ namespace Huiyi
                 var writer=new MinutesClient(new Translator(http,new Uri("https://fixture/open"),new Uri("https://fixture/deep")));
                 foreach (var service in new[]{open,deep})
                 {
+                    fixture.Models.Clear();
                     var result=await writer.GenerateAsync(archive,service,s=>{},token);
+                    Must(result.Model==service.MeetingModel && fixture.Models.Count>0 && fixture.Models.All(m=>m==service.MeetingModel),
+                        "Proofreading, minutes, audits and retries must use the meeting model.");
+                    if (service.Service==Provider.OpenAI)
+                    {
+                        Must(archive.Transcript.Proof.Model==open.MeetingModel,"Wrong model recorded on the proof.");
+                        var changedLive = new ApiProfile(Provider.OpenAI,open.Key,"gpt-5.4",false,open.MeetingModel);
+                        fixture.Models.Clear();
+                        await writer.Terminology.EnsureAsync(archive,changedLive,s=>{},token,true);
+                        await writer.GenerateAsync(archive,changedLive,s=>{},token);
+                        Must(fixture.Models.Count==0,"Changing only the live model invalidated the meeting cache.");
+                    }
                     result.Save(archive);
                     string md=File.ReadAllText(Path.Combine(archive.Drafts,MeetingMinutes.DraftName(result.Provider)));
                     Must(result.Items.Count==20 && result.FormatVersion==MeetingMinutes.TopicFormat && md.StartsWith("# 场地与预约会议纪要")
@@ -134,6 +148,12 @@ namespace Huiyi
                 await writer.Terminology.EnsureAsync(archive,deep,s=>{},token,true);
                 await writer.Terminology.EnsureAsync(archive,deep,s=>{},token,true);
                 Must(archive.Transcript.Proof.Provider=="DeepSeek" && fixture.ProofCalls==2, "Explicit reviewer switch was ignored or billed twice.");
+                var changedMeeting = new ApiProfile(Provider.OpenAI,open.Key,open.Model,false,"gpt-6.1-terra");
+                fixture.Models.Clear();
+                await writer.Terminology.EnsureAsync(archive,changedMeeting,s=>{},token,true);
+                await writer.GenerateAsync(archive,changedMeeting,s=>{},token);
+                Must(fixture.ProofCalls==3 && fixture.Audits==6 && fixture.Models.All(m=>m==changedMeeting.MeetingModel),
+                    "Switching the meeting model reused cached results from another model.");
             }
             if (!String.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("HUIYI_MEETING_ENGINE")))
                 await ImportedRecordingChecks(root, token);

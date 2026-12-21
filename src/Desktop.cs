@@ -228,12 +228,21 @@ namespace Huiyi
         {
             var dialog = Assets.Read<Window>("Settings.xaml");
             dialog.Owner = owner; dialog.Icon = Window.Icon;
+            var area = SystemParameters.WorkArea;
+            dialog.MaxHeight = area.Height - 12;
+            dialog.MaxWidth = area.Width - 12;
+            // Switching from DeepSeek to the taller price table can push Save below the taskbar.
+            dialog.SizeChanged += delegate(object sender, SizeChangedEventArgs change) {
+                if (dialog.IsLoaded && change.HeightChanged && area.Contains(dialog.Left, dialog.Top)
+                    && dialog.Top + change.NewSize.Height > area.Bottom)
+                    dialog.Top = Math.Max(area.Top, area.Bottom - change.NewSize.Height - 6);
+            };
             ((Button)dialog.FindName("Components")).Click += delegate { EngineComponents.Show(dialog,null,CancellationToken.None); };
             var password = (PasswordBox)dialog.FindName("ApiKey");
             var remember = (CheckBox)dialog.FindName("Remember");
             var localSpeech = (CheckBox)dialog.FindName("LocalLiveSpeech");
             localSpeech.IsChecked = settings.LocalLiveSpeech;
-            var model = (TextBox)dialog.FindName("Model");
+            var models = new ModelSelection(dialog, settings);
             var problem = (TextBlock)dialog.FindName("Problem");
             var selector = (ComboBox)dialog.FindName("ServiceChoice");
             selector.ItemsSource = new[] { Provider.DeepSeek, Provider.OpenAI };
@@ -241,33 +250,43 @@ namespace Huiyi
             var drafts = new System.Collections.Generic.Dictionary<Provider,ApiProfile>();
             Action<ApiProfile> show = profile => {
                 editing = profile.Service;
-                localSpeech.Visibility = Show(editing == Provider.DeepSeek);
-                password.Password = profile.Key; remember.IsChecked = profile.Remember; model.Text = profile.Model;
+                models.Show(editing);
+                password.Password = profile.Key;
+                remember.IsChecked = profile.Remember;
                 ((TextBlock)dialog.FindName("KeyLabel")).Text = editing + " API 密钥";
                 ((TextBlock)dialog.FindName("KeyHelp")).Text = "留空时使用环境变量 " + profile.EnvironmentKey + "。";
-                ((TextBlock)dialog.FindName("ServiceHelp")).Text = editing == Provider.DeepSeek ?
-                    "实时听译按段显示。会议录音可交给 DeepSeek 听写、校对并整理成纪要。" :
-                    "实时听译逐步显示英文。会议录音用 " + AudioTranscription.OpenAIFileModel + " 听写，再用下方文字模型校对、整理纪要。";
+                problem.Text = context;
             };
+            if (busyListening) context = "当前听译沿用启动时的服务和模型，新设置用于下次听译。";
             selector.SelectedItem = editing;
             show(settings.Active);
             selector.SelectionChanged += delegate {
                 if (!(selector.SelectedItem is Provider)) return;
-                drafts[editing] = new ApiProfile(editing, password.Password, model.Text, remember.IsChecked == true);
+                drafts[editing] = models.Profile(editing, password.Password, remember.IsChecked == true);
                 var next = (Provider)selector.SelectedItem;
                 ApiProfile draft;
                 show(drafts.TryGetValue(next, out draft) ? draft : settings.For(next));
             };
-            if (busyListening) context = "本次听译继续使用启动时的服务，新的选择用于下次听译。";
-            problem.Text = context;
-            ((Button)dialog.FindName("GetKey")).Click += delegate {
-                string site = editing == Provider.DeepSeek ? "https://platform.deepseek.com/api_keys" : "https://platform.openai.com/api-keys";
+            Action<string> browse = site => {
                 try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(site) { UseShellExecute = true }); }
                 catch (System.ComponentModel.Win32Exception) { problem.Text = "请在浏览器打开 " + site; }
             };
+            ((Button)dialog.FindName("GetKey")).Click += delegate {
+                browse(editing == Provider.DeepSeek ? "https://platform.deepseek.com/api_keys" : "https://platform.openai.com/api-keys");
+            };
+            ((Button)dialog.FindName("PriceSource")).Click += delegate { browse("https://developers.openai.com/api/docs/pricing"); };
             ((Button)dialog.FindName("Save")).Click += delegate {
-                try { settings.Save(new ApiProfile(editing, password.Password, model.Text, remember.IsChecked == true),
-                    editing == Provider.DeepSeek ? localSpeech.IsChecked : null); dialog.DialogResult = true; }
+                if (!models.Valid(editing))
+                {
+                    problem.Text = "请填写完整的自定义模型 ID，名称中不能含有空格。";
+                    return;
+                }
+                try
+                {
+                    settings.Save(models.Profile(editing, password.Password, remember.IsChecked == true),
+                        editing == Provider.DeepSeek ? localSpeech.IsChecked : null);
+                    dialog.DialogResult = true;
+                }
                 catch (Exception) { problem.Text = "保存失败，请检查当前账户是否可以写入本地应用数据目录。"; }
             };
             dialog.Loaded += delegate { password.Focus(); };

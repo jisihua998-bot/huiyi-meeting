@@ -28,6 +28,7 @@ namespace Huiyi
 
         internal async Task<MeetingMinutes> GenerateReviewedAsync(MeetingArchive archive, ApiProfile profile, Action<string> progress, CancellationToken token)
         {
+            profile = profile.ForMeeting();
             var transcript = archive.Transcript;
             if (transcript == null || transcript.Proof == null || transcript.Proof.Glossary != archive.ReadGlossary())
                 throw new MeetingError("请先按本场术语表校对逐字稿。");

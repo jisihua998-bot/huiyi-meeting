@@ -214,10 +214,21 @@ namespace Huiyi
                     input.Text = "第一句";
                     Must(!Enter(input) && server.Requests == 0, "Plain Enter submitted text.");
                     Window config = null;
+                    bool textOnlyHighlighted = false;
                     var setupAction = w.Dispatcher.BeginInvoke(new Action(delegate {
                         config = Application.Current.Windows.OfType<Window>().First(x => x.Owner == w);
                         ((ComboBox)config.FindName("ServiceChoice")).SelectedItem = provider;
                         ((PasswordBox)config.FindName("ApiKey")).Password = deepSeek ? "deep-fixture-key" : "fixture-key";
+                        if (!deepSeek)
+                        {
+                            ((ComboBox)config.FindName("MeetingModelChoice")).SelectedValue = "gpt-6.2-sol";
+                            var audio = (CheckBox)config.FindName("IncludeAudio");
+                            audio.IsChecked = false;
+                            config.UpdateLayout();
+                            var costs = (ItemsControl)config.FindName("Estimates");
+                            textOnlyHighlighted = Descendants<TextBlock>(costs).Any(x => x.Text == "0.22" && x.FontWeight == FontWeights.SemiBold);
+                            audio.IsChecked = true;
+                        }
                         Snap(config, Path.Combine(dir, "provider-settings.png"));
                         Press((Button)config.FindName("Save"));
                     }));
@@ -225,6 +236,8 @@ namespace Huiyi
                     Must(Enter(input), "Ctrl+Enter did not submit.");
                     held = ModifierKeys.None;
                     await setupAction.Task;
+                    Must(deepSeek || textOnlyHighlighted, "Disabling cloud audio did not update the selected 120-minute text cost.");
+                    Must(prefs.Active.MeetingModel == (deepSeek ? Preferences.DeepSeekModel : "gpt-6.2-sol"), "Meeting choice lost on save.");
                     Must(config != null && prefs.Selected == provider && prefs.Active.Key == (deepSeek ? "deep-fixture-key" : "fixture-key"),
                         "First-run setup did not resume the submitted action.");
                     await Until(() => server.Requests >= 1, "old request", server);
@@ -245,7 +258,7 @@ namespace Huiyi
                             var dialog = Application.Current.Windows.OfType<Window>().First(x => x.Owner == w);
                             var combo = (ComboBox)dialog.FindName("ServiceChoice");
                             combo.SelectedItem = Provider.OpenAI;
-                            Must(((PasswordBox)dialog.FindName("ApiKey")).Password == "" && ((TextBox)dialog.FindName("Model")).Text == Preferences.DefaultModel,
+                            Must(((PasswordBox)dialog.FindName("ApiKey")).Password == "" && (string)((ComboBox)dialog.FindName("ModelChoice")).SelectedValue == Preferences.DefaultModel,
                                 "DeepSeek key or model copied into OpenAI fields.");
                             ((PasswordBox)dialog.FindName("ApiKey")).Password = "fixture-key";
                             Press((Button)dialog.FindName("Save"));
@@ -329,7 +342,7 @@ namespace Huiyi
                 {
                     Environment.SetEnvironmentVariable("OPENAI_API_KEY", null, EnvironmentVariableTarget.Process);
                     Environment.SetEnvironmentVariable("DEEPSEEK_API_KEY", null, EnvironmentVariableTarget.Process);
-                    Audio(); TestPreferences(args[0]); await CheckSounds(); await Segments();
+                    Audio(); TestPreferences(args[0]); ModelChecks(args[0]); await CheckSounds(); await Segments();
                     await EngineChecks(args[0]);
                     await DesktopFlow(args[0], Provider.OpenAI);
                     await DesktopFlow(args[0], Provider.DeepSeek);

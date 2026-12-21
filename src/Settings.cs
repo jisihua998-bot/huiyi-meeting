@@ -32,14 +32,22 @@ namespace Huiyi
     internal sealed class ApiProfile
     {
         internal readonly Provider Service;
-        internal readonly string Key, Model;
+        internal readonly string Key, Model, MeetingModel;
         internal readonly bool Remember;
         internal string EnvironmentKey { get { return Service == Provider.DeepSeek ? "DEEPSEEK_API_KEY" : "OPENAI_API_KEY"; } }
         internal string EffectiveKey { get { return Key.Length > 0 ? Key : (Environment.GetEnvironmentVariable(EnvironmentKey) ?? "").Trim(); } }
-        internal ApiProfile(Provider service, string key = "", string model = "", bool remember = false)
+        internal ApiProfile(Provider service, string key = "", string model = "", bool remember = false, string meetingModel = "")
         {
             Service = service; Key = key.Trim(); Model = model.Trim(); Remember = remember && Key.Length > 0;
             if (Model.Length == 0) Model = service == Provider.DeepSeek ? Preferences.DeepSeekModel : Preferences.DefaultModel;
+            // Before 1.7.1 the same text model served both tasks, including user-entered IDs.
+            MeetingModel = service == Provider.DeepSeek || String.IsNullOrWhiteSpace(meetingModel) ? Model : meetingModel.Trim();
+        }
+
+        // Meeting requests, cache keys and exported drafts must all refer to the same model.
+        internal ApiProfile ForMeeting()
+        {
+            return Model == MeetingModel ? this : new ApiProfile(Service, Key, MeetingModel, Remember);
         }
     }
 
@@ -126,16 +134,17 @@ namespace Huiyi
         private ApiProfile ReadProfile(Provider service, Dictionary<string, object> data)
         {
             string model = Json.Str(data, "model"), encrypted = Json.Str(data, "protectedKey");
+            string meetingModel = Json.Str(data, "meetingModel");
             if (encrypted.Length > 0)
             {
                 try
                 {
                     byte[] clear = ProtectedData.Unprotect(Convert.FromBase64String(encrypted), null, DataProtectionScope.CurrentUser);
-                    return new ApiProfile(service, Encoding.UTF8.GetString(clear), model, true);
+                    return new ApiProfile(service, Encoding.UTF8.GetString(clear), model, true, meetingModel);
                 }
                 catch (Exception) { LoadNotice = service + " 密钥需要在这台电脑上重新填写。"; }
             }
-            return new ApiProfile(service, "", model);
+            return new ApiProfile(service, "", model, false, meetingModel);
         }
         public void Save(ApiProfile edited, bool? localLiveSpeech = null)
         {
@@ -157,7 +166,7 @@ namespace Huiyi
                         catch (ArgumentException) { }
                         catch (InvalidOperationException) { }
                     }
-                    var profile = new { model = edited.Model, protectedKey = encrypted };
+                    var profile = new { model = edited.Model, meetingModel = edited.MeetingModel, protectedKey = encrypted };
                     ReadMeetingRelease(data);
                     // Older EXEs can still read and write the original OpenAI file without touching DeepSeek.
                     if (edited.Service == Provider.OpenAI) WriteAtomic(path, profile);
