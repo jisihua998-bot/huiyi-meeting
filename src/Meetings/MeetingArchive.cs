@@ -114,12 +114,12 @@ namespace Huiyi
             }
         }
 
-        private static FileStream LockFolder(string folder)
+        internal static FileStream LockFolder(string folder)
         {
             return new FileStream(Path.Combine(folder, "meeting.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         }
 
-        private static MeetingManifest ReadManifest(string folder)
+        internal static MeetingManifest ReadManifest(string folder)
         {
             MeetingManifest meetingManifest = MeetingFiles.Read<MeetingManifest>(Path.Combine(folder, "meeting.json"));
             if (meetingManifest == null || meetingManifest.Version != 1 || meetingManifest.Tracks == null || meetingManifest.Tracks.Count == 0 || meetingManifest.Tracks.Count > 2 || meetingManifest.Tracks.Any(track => track == null || (track.Id != "mic" && track.Id != "play" && track.Id != "file")) || meetingManifest.Tracks.Select(track => track.Id).Distinct().Count() != meetingManifest.Tracks.Count)

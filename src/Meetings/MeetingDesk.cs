@@ -196,6 +196,7 @@ namespace Huiyi
             };
             settings.Changed += SettingsChanged;
             Get<Button>("Record").Click += RecordClick;
+            Get<Button>("MeetingList").Click += delegate { Try(ManageMeetings); };
             Get<Button>("ImportAudio").Click += async delegate {
                 var select = new OpenFileDialog { Title = "选择手机或电脑上的会议录音",
                     Filter = "常见录音|*.m4a;*.mp3;*.wav;*.aac;*.amr;*.3gp;*.mp4;*.ogg;*.opus;*.flac;*.caf;*.webm;*.wma|所有文件|*.*" };
@@ -381,6 +382,30 @@ namespace Huiyi
             box.SelectedItem = list2.FirstOrDefault((AudioSource source) => source.Name == old.Name && source.Id == old.Id) ?? off;
         }
 
+        private void ManageMeetings()
+        {
+            if (Busy || closing) return;
+            player.Stop();
+            var list = new MeetingList(library, archive == null ? null : archive.Folder, folder => {
+                if (archive != null && MeetingLibraries.Same(archive.Folder, folder)) SwitchArchive(null);
+            });
+            list.Window.Owner = Window;
+            list.Window.ShowDialog();
+            RefreshHistory();
+            string next = list.Chosen ?? list.Active;
+            if (next != null)
+            {
+                var entry = history.Items.Cast<MeetingEntry>().FirstOrDefault(x => MeetingLibraries.Same(x.Folder, next));
+                if (entry != null)
+                {
+                    history.SelectedItem = entry;
+                    OpenMeeting();
+                }
+            }
+            if (archive == null) SetStatus("可录音、导入文件或从会议列表中打开一场会议。");
+            UpdateControls();
+        }
+
         private void RefreshHistory()
         {
             MeetingEntry chosen = history.SelectedItem as MeetingEntry;
@@ -448,7 +473,7 @@ namespace Huiyi
             string title = Get<TextBox>("MeetingTitle").Text.Trim();
             if (title.Length == 0) title = Path.GetFileNameWithoutExtension(path);
             await RunWork(async token => {
-                var added = await MeetingImport.RunAsync(library, title, path, worker,
+                var added = await MeetingImport.RunAsync(MeetingLibraries.ForWriting(library), title, path, worker,
                     (msg, progress) => ReportWork(token, () => { SetStatus(msg); Get<ProgressBar>("Progress").Value = progress; }), token);
                 SwitchArchive(added);
                 RefreshHistory();
@@ -525,7 +550,7 @@ namespace Huiyi
                     {
                         title = "会议 " + DateTime.Now.ToString("yyyy-MM-dd HH:mm");
                     }
-                    SwitchArchive(MeetingArchive.Create(library, title, inputs.Select((RecordingTrack input) => input.Track)));
+                    SwitchArchive(MeetingArchive.Create(MeetingLibraries.ForWriting(library), title, inputs.Select((RecordingTrack input) => input.Track)));
                     MeetingRecorder current = (recording = new MeetingRecorder(archive, inputs, delegate(string text)
                     {
                         Report(delegate
@@ -917,6 +942,7 @@ namespace Huiyi
             comboBox.IsEnabled = isEnabled;
             Get<CheckBox>("Personal").IsEnabled = flag && flag4 && flag5;
             Get<Button>("OpenMeeting").IsEnabled = flag && history.SelectedItem != null;
+            Get<Button>("MeetingList").IsEnabled = flag;
             Get<Button>("Transcribe").IsEnabled = flag && flag2;
             Get<Button>("Transcribe").Content = flag3 ? "重新转写" : "生成逐字稿";
             Get<Button>("Transcribe").ToolTip = "重新转写会备份原有逐字稿和纪要。";

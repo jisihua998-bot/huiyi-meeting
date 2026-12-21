@@ -5,9 +5,10 @@
     <Border Background="#173F37" Padding="19,12">
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-          <ComboBox x:Name="History" Width="232" DisplayMemberPath="Label" AutomationProperties.Name="历史会议" ToolTip="历史会议"/>
+          <ComboBox x:Name="History" Width="208" DisplayMemberPath="Label" AutomationProperties.Name="历史会议" ToolTip="历史会议"/>
           <Button x:Name="OpenMeeting" Content="打开记录" Margin="7,0,0,0"/>
           <Button x:Name="BrowseMeeting" Content="打开旧目录…" Margin="7,0,0,0" ToolTip="选择已迁移会议目录里的 meeting.json"/>
+          <Button x:Name="MeetingList" Content="会议列表" Margin="7,0,0,0" ToolTip="搜索会议、管理默认保存路径、移动和删除会议"/>
         </StackPanel>
         <TextBlock Text="会议记录" FontSize="23" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center"/>
       </DockPanel>

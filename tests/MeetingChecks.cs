@@ -161,7 +161,7 @@ namespace Huiyi
             var uiFixture = new MinutesFixture();
             var uiHttp = new HttpClient(uiFixture);
             int rawCalls = 0;
-            var local = new LocalSpeechWorker(root,Path.Combine(root,"unused.py"));
+            var local = LocalSpeechWorker.Installed();
             WaveCapture capture = (source,format,packet,ready,cancel) => {
                 byte[] header = {1,0,1,0,128,62,0,0,0,125,0,0,2,0,16,0};
                 format(new WaveFormat(header)); ready(); cancel.WaitHandle.WaitOne();
@@ -185,12 +185,16 @@ namespace Huiyi
                 var button = (Button)window.FindName("Record");
                 var time = (TextBlock)window.FindName("RecordTime");
                 var speech = (ComboBox)window.FindName("SpeechChoice");
+                string newRoot = Directory.CreateDirectory(Path.Combine(root,"timer-alternate")).FullName;
+                MeetingLibraries.SetDefault(Path.Combine(root,"timer"), newRoot);
                 Must(speech.SelectedIndex == 1, "Configured DeepSeek did not offer original audio.");
                 speech.SelectedIndex = 0;
                 ((ComboBox)window.FindName("PlaybackInput")).SelectedIndex = 0;
                 Press(button);
                 await Task.Delay(1500);
                 Must(time.Text != "00:00:00" && (string)button.Content == "结束录音", "Recording timer did not tick while recording.");
+                Must(!((Button)window.FindName("MeetingList")).IsEnabled && MeetingArchive.List(newRoot).Count == 1,
+                    "The recorder ignored a new location or left management enabled while recording.");
                 Snap(window, Path.Combine(root,"meeting-recording.png"));
                 Press(button);
                 for (int i=0;i<100 && !((Button)window.FindName("Summarize")).IsEnabled;i++) await Task.Delay(30);
@@ -199,6 +203,26 @@ namespace Huiyi
                 Must(time.Text == stopped && stopped != "00:00:00" && (string)button.Content == "开始录音"
                     && ((Button)window.FindName("Summarize")).IsEnabled, "Stop did not retain elapsed time and the transcript.");
                 Snap(window, Path.Combine(root,"meeting-finished.png"));
+                var manage = window.Dispatcher.InvokeAsync(new Func<Task>(async () => {
+                    var list = Application.Current.Windows.OfType<Window>().First(w => w.Owner==window);
+                    try
+                    {
+                        var grid = (DataGrid)list.FindName("Records");
+                        for (int i=0; i<250 && (!list.IsLoaded || !grid.IsEnabled || grid.Items.Count==0); i++) await Task.Delay(20);
+                        Must(grid.SelectedItem!=null, "The current meeting was not selected in the list.");
+                        Press((Button)list.FindName("Rename"));
+                        ((TextBox)list.FindName("NewName")).Text="改名回听测试";
+                        Press((Button)list.FindName("SaveName"));
+                        for (int i=0; i<250 && !grid.IsEnabled; i++) await Task.Delay(20);
+                        Must(((MeetingEntry)grid.SelectedItem).Title=="改名回听测试","The desk did not release the meeting.");
+                        Press((Button)list.FindName("Open"));
+                    }
+                    finally { if (list.IsVisible) list.Close(); }
+                }));
+                Press((Button)window.FindName("MeetingList"));
+                await manage.Task.Unwrap();
+                Must(((TextBlock)window.FindName("TranscriptTitle")).Text.StartsWith("改名回听测试") && time.Text==stopped,
+                    "The active recording did not reopen after renaming.");
                 var proofButton = (Button)window.FindName("Proofread");
                 Press(proofButton);
                 for (int i=0; i<100 && !proofButton.IsEnabled; i++) await Task.Delay(30);
@@ -241,6 +265,15 @@ namespace Huiyi
                 Press(transcribeOnly);
                 for (int i=0;i<100 && !transcribeOnly.IsEnabled;i++) await Task.Delay(30);
                 Must(rawCalls == 3 && uiFixture.ProofCalls == 3 && proofButton.IsEnabled, "OpenAI standalone transcription did not stop after ASR.");
+                Must(((Button)window.FindName("MeetingList")).IsEnabled, "Meeting management stayed locked after recording.");
+                if (!String.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("HUIYI_MEETING_ENGINE")))
+                {
+                    string original = Path.Combine(root,"synthetic-meeting.wav");
+                    var before = File.ReadAllBytes(original);
+                    await desk.ImportAudio(original);
+                    Must(MeetingArchive.List(newRoot).Count(e => e.Source == "导入录音") == 1 &&
+                        before.SequenceEqual(File.ReadAllBytes(original)), "Import ignored the new directory or touched the external source.");
+                }
             }
             finally { window.Close(); uiHttp.Dispose(); }
             Console.WriteLine("PASS  migrated API settings, cited minutes, format repair, resume, transcript revisions, recording UI and elapsed timer");
