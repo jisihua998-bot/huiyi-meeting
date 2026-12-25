@@ -65,8 +65,8 @@ namespace Huiyi
             for (int i = 0; i < 18; i++) gate.Push(Tone());
             for (int i = 0; i < 25; i++) gate.Push(new byte[960]);
             Must(!packets.Contains(null), "A short hesitation split the audio.");
-            for (int i = 0; i < 49; i++) gate.Push(new byte[960]);
-            Must(!packets.Contains(null), "A pause shorter than 1.5 seconds closed a normal turn.");
+            for (int i = 0; i < 84; i++) gate.Push(new byte[960]);
+            Must(!packets.Contains(null), "A pause shorter than 2.2 seconds closed a normal turn.");
             gate.Push(new byte[960]);
             for (int i = 0; i < 3; i++) gate.Push(Tone());
             gate.Finish();
@@ -75,7 +75,22 @@ namespace Huiyi
             for (int i = 0; i < 605; i++) gate.Push(Tone());
             Must(!packets.Contains(null), "Continuous speech was still cut mid-word at 12 seconds.");
             for (int i = 0; i < 12; i++) gate.Push(new byte[960]);
-            Must(packets.Count(x => x == null) == 1, "A long utterance did not split at the next quiet interval.");
+            Must(!packets.Contains(null), "A 240 ms hesitation cut a sentence after 12 seconds.");
+            for (int i = 0; i < 300; i++) gate.Push(Tone());
+            for (int i = 0; i < 59; i++) gate.Push(new byte[960]);
+            Must(!packets.Contains(null), "A short hesitation cut a long sentence after 18 seconds.");
+            gate.Push(new byte[960]);
+            Must(packets.Count(x => x == null) == 1, "A long utterance did not split after 1.2 s of quiet.");
+            foreach (var ms in new[] { 1500, 2200, 3000 })
+            {
+                packets.Clear();
+                gate = new SpeechGate(packets.Add, ms);
+                for (int i = 0; i < 32; i++) gate.Push(Tone());
+                for (int i = 1; i < ms / 20; i++) gate.Push(new byte[960]);
+                Must(!packets.Contains(null), "Early pause at " + ms);
+                gate.Push(new byte[960]);
+                Must(packets.Count(x => x == null) == 1, "Ignored selected pause at " + ms);
+            }
             Console.WriteLine("PASS  44.1 kHz stereo mixing, 24 kHz framing, silence, speech boundaries and flush");
         }
         private static void TestPreferences(string dir)
@@ -150,7 +165,7 @@ namespace Huiyi
             {
                 for (int i = 0; i < 20; i++) frame(Tone());
                 if (turn == 2) break;
-                for (int i = 0; i < 78; i++) frame(new byte[960]);
+                for (int i = 0; i < SpeechGate.PauseMilliseconds / 20 + 3; i++) frame(new byte[960]);
             }
             token.WaitHandle.WaitOne();
         }

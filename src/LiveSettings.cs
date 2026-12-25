@@ -29,6 +29,9 @@ namespace Huiyi
     internal sealed class LiveSettings
     {
         public LiveChoice[] Inputs { get; set; }
+        public int PauseMilliseconds { get; set; }
+        public LiveSettings() { PauseMilliseconds = SpeechGate.PauseMilliseconds; }
+        private static readonly int[] Pauses = { 1500, SpeechGate.PauseMilliseconds, 3000 };
 
         internal static LiveSettings Default()
         {
@@ -47,7 +50,11 @@ namespace Huiyi
                 var saved = MeetingFiles.Read<LiveSettings>(path);
                 if (saved != null && saved.Inputs != null && saved.Inputs.Length == 2 &&
                     saved.Inputs.All(x => x != null && Enum.IsDefined(typeof(LiveRole), x.Role)) &&
-                    saved.Inputs.Any(x => x.Enabled)) return saved;
+                    saved.Inputs.Any(x => x.Enabled))
+                {
+                    if (!Pauses.Contains(saved.PauseMilliseconds)) saved.PauseMilliseconds = SpeechGate.PauseMilliseconds;
+                    return saved;
+                }
             }
             catch (Exception) { }
             notice = "会议配置读取失败，已恢复为仅听电脑播放声。";
@@ -74,9 +81,10 @@ namespace Huiyi
                 if (feeds.Any(x => x.Source.Microphone == d.Microphone && (id == null || x.Source.Id == null || x.Source.Id == id)))
                     throw new MeetingError("请选择两个不同的设备，默认设备也可能与指定设备重复。");
                 var source = new AudioSource { Id = id, Name = d.Name, Microphone = d.Microphone };
-                feeds.Add(new LiveFeed(i, choice, source));
+                feeds.Add(new LiveFeed(i, choice, source) { PauseMilliseconds = PauseMilliseconds });
             }
             if (feeds.Count == 0) throw new MeetingError("请至少启用一路音源。");
+            if (feeds.Count == 2) feeds[1].Timeline = feeds[0].Timeline;
             if (feeds.Count == 2 && feeds[0].Source.Microphone != feeds[1].Source.Microphone)
                 feeds[0].Echo = feeds[1].Echo = new PlaybackReference();
             return feeds;
@@ -89,6 +97,9 @@ namespace Huiyi
             dialog.MaxHeight = SystemParameters.WorkArea.Height - 12;
             dialog.MaxWidth = SystemParameters.WorkArea.Width - 12;
             var error = (TextBlock)dialog.FindName("Problem");
+            var pause = (ComboBox)dialog.FindName("Pause");
+            pause.ItemsSource = new[] { "1.5 秒 · 快速", "2.2 秒 · 适中", "3.0 秒 · 多等一会儿" };
+            pause.SelectedIndex = Array.IndexOf(Pauses, original.PauseMilliseconds);
             var enabled = new CheckBox[2];
             var devices = new ComboBox[2];
             var roles = new ComboBox[2];
@@ -123,6 +134,7 @@ namespace Huiyi
             };
             Func<LiveSettings> read = () => {
                 var draft = Default();
+                draft.PauseMilliseconds = Pauses[pause.SelectedIndex];
                 for (int i = 0; i < 2; i++)
                 {
                     var device = (AudioSource)devices[i].SelectedItem;

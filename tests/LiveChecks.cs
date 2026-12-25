@@ -32,6 +32,11 @@ namespace Huiyi
         {
             string path = Path.Combine(dir, "live.json"), notice;
             var setup = LiveSettings.Load(path, out notice);
+            Must(setup.PauseMilliseconds == 2200, "Unexpected default pause.");
+            File.WriteAllText(path, MeetingFiles.Encode(new { Inputs = setup.Inputs }));
+            setup = LiveSettings.Load(path, out notice);
+            Must(notice == "" && setup.PauseMilliseconds == 2200, "Unable to migrate the initial 1.9.0 audio settings.");
+            setup.PauseMilliseconds = 3000;
             var feeds = setup.Resolve(LiveDevices());
             Must(feeds.Count == 1 && !feeds[0].Source.Microphone && feeds[0].Source.Id == "speakers", "A new install opened a mic.");
             setup.Inputs[0].Enabled = false;
@@ -41,7 +46,8 @@ namespace Huiyi
             setup.Save(path);
             setup = LiveSettings.Load(path, out notice);
             feeds = setup.Resolve(LiveDevices());
-            Must(feeds.Single().Source.Microphone && feeds[0].Label.Contains("未分角色") && !feeds[0].Choice.Translate, "Standalone mic lost its role or device.");
+            Must(feeds.Single().Source.Microphone && feeds[0].Label.Contains("未分角色") && !feeds[0].Choice.Translate &&
+                feeds[0].PauseMilliseconds == 3000, "Standalone mic lost its role, pause or device.");
             setup.Inputs[0].Enabled = setup.Inputs[0].Microphone = true;
             InvalidInputs(setup);
             setup.Inputs[0].DeviceId = "mic1";
@@ -78,6 +84,11 @@ namespace Huiyi
                 play.Echo.Remember(Samples(j => reference[f * 480 + j]));
             int offset = reference.Length - 480 - 3791;
             var echo = Samples(i => reference[offset + i] / 2);
+            int late = reference.Length - 480 - 10241;
+            var room = Samples(i => reference[late + i] / 2 + reference[late + i - 727] / 4);
+            var cleared = mic.Echo.Reduce(room);
+            double after = Enumerable.Range(0, 480).Average(i => Math.Abs((int)BitConverter.ToInt16(cleared, i * 2)));
+            Must(after < 300, "A second reflection or a long output delay survived projection: " + after);
             Must(mic.Echo.Reduce(echo).All(x => x == 0), "Non-frame aligned echo did not cancel.");
             var own = Samples(i => (int)(2100 * Math.Sin(i * Math.PI / 20)));
             var mixed = Samples(i => reference[offset + i] / 2 + BitConverter.ToInt16(own, i * 2));
@@ -165,6 +176,8 @@ namespace Huiyi
             string dir = Path.Combine(root, "Live");
             Directory.CreateDirectory(dir);
             AudioChoices(dir); EchoChecks(); await EchoCaptions();
+            await RoomEchoChecks();
+            await ContinuousCaptions();
             using (var server = new Fixture())
             using (var http = new HttpClient(new HttpClientHandler { UseProxy = false }))
             {
@@ -192,12 +205,17 @@ namespace Huiyi
                         try
                         {
                             Press((Button)dialog.FindName("Room"));
+                            var pause = (ComboBox)dialog.FindName("Pause");
+                            Must(pause.SelectedIndex == 1, "The default pause should be 2.2s.");
+                            pause.SelectedIndex = 2;
                             Must(((ComboBox)dialog.FindName("Role1")).SelectedIndex == 2 && ((CheckBox)dialog.FindName("Enabled0")).IsChecked == false, "Room role was guessed.");
                             Press((Button)dialog.FindName("Dual"));
                             ((ComboBox)dialog.FindName("Device1")).SelectedIndex = 0;
                             Press((Button)dialog.FindName("Save"));
                             Must(((TextBlock)dialog.FindName("Problem")).Text.Length > 0, "Duplicate device accepted in UI.");
                             Press((Button)dialog.FindName("Dual"));
+                            Must(pause.SelectedIndex == 2, "Device presets changed the pause.");
+                            pause.SelectedIndex = 1;
                             Snap(dialog, Path.Combine(dir, "config.png"));
                             Press((Button)dialog.FindName("Save"));
                         }

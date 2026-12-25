@@ -8,8 +8,17 @@ namespace Huiyi
     internal sealed class SpeechStart
     {
         internal DateTime At;
-        internal int Audible, Similar;
+        internal long Order;
+        internal int Audible, Similar, Alongside, Frames, LastSound;
+        internal DateTime End { get { return At.AddMilliseconds(20 * LastSound); } }
         internal bool HasPlayback { get { return Similar >= 6 && Similar * 4 >= Audible; } }
+        internal bool OverlapsPlayback { get { return Alongside >= 25 && Alongside * 2 >= Audible; } }
+    }
+
+    internal sealed class SpeechTimeline
+    {
+        private long order;
+        internal long Next() { return System.Threading.Interlocked.Increment(ref order); }
     }
 
     // Per source, per run. Record the speaking time before either provider can queue or reorder work.
@@ -18,6 +27,8 @@ namespace Huiyi
         internal readonly int Index;
         internal readonly LiveChoice Choice;
         internal readonly AudioSource Source;
+        internal int PauseMilliseconds = SpeechGate.PauseMilliseconds;
+        internal SpeechTimeline Timeline = new SpeechTimeline();
         internal PlaybackReference Echo;
         internal readonly ConcurrentQueue<SpeechStart> Starts = new ConcurrentQueue<SpeechStart>();
         internal string Label { get { return Choice.Label + " · " + Choice.Kind + " " + (Index + 1); } }
@@ -57,11 +68,12 @@ namespace Huiyi
     // the whole mic when the other person is speaking: interruptions must remain audible.
     internal sealed class PlaybackReference
     {
-        internal readonly object Run = new object();
+        internal readonly EchoGuard Captions = new EchoGuard();
         internal bool Similar { get; private set; }
+        internal bool Playing { get; private set; }
         private const int Frame = 480;
-        private readonly short[] recent = new short[Frame * 18], snapshot = new short[Frame * 18], mic = new short[Frame];
-        private readonly Stopwatch age = new Stopwatch();
+        private readonly short[] recent = new short[Frame * 26], snapshot = new short[Frame * 26], mic = new short[Frame];
+        private readonly Stopwatch age = new Stopwatch(), lastSound = new Stopwatch();
         private int length;
         internal void Remember(byte[] pcm)
         {
@@ -75,6 +87,9 @@ namespace Huiyi
                     Array.Copy(recent, Frame, recent, 0, length);
                 }
                 Buffer.BlockCopy(pcm, 0, recent, length * 2, pcm.Length);
+                double energy = 0;
+                for (int i = length; i < length + Frame; i++) energy += recent[i] * recent[i];
+                if (energy >= 60 * 60 * Frame) lastSound.Restart();
                 length += Frame;
                 age.Restart();
             }
@@ -83,12 +98,13 @@ namespace Huiyi
         // normalized correlation, then verify the peak against the full frame.
         internal byte[] Reduce(byte[] pcm)
         {
-            Similar = false;
+            Playing = Similar = false;
             if (pcm.Length != Frame * 2) return pcm;
             int count;
             lock (recent)
             {
-                if (length == 0 || age.ElapsedMilliseconds > 360) return pcm;
+                if (length == 0 || age.ElapsedMilliseconds > 520) return pcm;
+                Playing = lastSound.IsRunning && lastSound.ElapsedMilliseconds < 220;
                 count = length;
                 Array.Copy(recent, snapshot, count);
             }
@@ -96,9 +112,26 @@ namespace Huiyi
             double energy = 0;
             for (int i = 0; i < Frame; i++) energy += mic[i] * mic[i];
             if (energy < 30 * 30 * Frame) return pcm;
+            int best = Find(0, count - Frame);
+            if (!Subtract(best, energy, true)) return pcm;
+            // A desk or wall can produce a second delayed copy. Project it out only
+            // when the residual itself matches playback, never mute the entire input.
+            double residual = 0;
+            for (int i = 0; i < Frame; i++) residual += mic[i] * mic[i];
+            if (residual >= 30 * 30 * Frame)
+            {
+                int reflection = Find(Math.Max(0, best - 1440), Math.Min(count - Frame, best + 480));
+                Subtract(reflection, residual, false);
+            }
+            var clean = new byte[pcm.Length];
+            Buffer.BlockCopy(mic, 0, clean, 0, pcm.Length);
+            return clean;
+        }
+        private int Find(int first, int last)
+        {
             int best = -1;
             double peak = 0;
-            for (int start = count - Frame; start >= 0; start--)
+            for (int start = last; start >= first; start--)
             {
                 double dot = 0, power = 0;
                 for (int j = 0; j < Frame; j += 10)
@@ -109,7 +142,11 @@ namespace Huiyi
                 double score = dot * dot / (power + 1);
                 if (score > peak) { best = start; peak = score; }
             }
-            if (best < 0) return pcm;
+            return best;
+        }
+        private bool Subtract(int best, double energy, bool direct)
+        {
+            if (best < 0) return false;
             double cross = 0, reference = 0;
             for (int i = 0; i < Frame; i++)
             {
@@ -117,20 +154,17 @@ namespace Huiyi
                 cross += sample * mic[i]; reference += sample * sample;
             }
             // Weak, repeated correlations can flag leakage. Subtraction needs stronger evidence.
-            if (reference < 45 * 45 * Frame) return pcm;
+            if (reference < 45 * 45 * Frame) return false;
             double coherence = cross * cross / (reference * energy);
-            Similar = coherence >= 0.20;
-            if (coherence < 0.40) return pcm;
+            if (direct) Similar = coherence >= 0.16;
+            if (coherence < (direct ? 0.40 : 0.55)) return false;
             double scale = cross / reference;
-            if (Math.Abs(scale) > 3) return pcm;
-            var clean = new byte[pcm.Length];
+            if (Math.Abs(scale) > 3) return false;
             for (int i = 0; i < Frame; i++)
             {
-                int value = (int)Math.Max(-32768, Math.Min(32767, mic[i] - scale * snapshot[best + i]));
-                clean[2 * i] = (byte)value;
-                clean[2 * i + 1] = (byte)(value >> 8);
+                mic[i] = (short)Math.Max(-32768, Math.Min(32767, mic[i] - scale * snapshot[best + i]));
             }
-            return clean;
+            return true;
         }
     }
 }

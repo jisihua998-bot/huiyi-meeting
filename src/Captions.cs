@@ -20,7 +20,7 @@ namespace Huiyi
         internal int Channel = -1;
         internal bool IsPreview;
         internal object PlaybackRun;
-        internal bool MicLeak;
+        internal SpeechStart MicSound;
         public bool CanFocus { get { return !IsPreview && !String.IsNullOrWhiteSpace(English); } }
         public string Label { get; internal set; }
         public string Time { get { return At.ToLocalTime().ToString("HH:mm:ss"); } }
@@ -54,12 +54,17 @@ namespace Huiyi
         private static readonly Regex Word = new Regex(@"[\p{L}\p{Nd}]+(?:['’][\p{L}]+|(?<=\d)[.,:/-](?=\d)\d+)*|[\p{Sc}%]", RegexOptions.Compiled);
         private static readonly Regex HangingClause = new Regex(@"\b(?:and|or|but|so|because|then)\s+(?:we|I|you|he|she|they|it)(?:['’](?:ll|re|ve|d)|\s+(?:will|would|can|could|should|might))\s*[.,…—-]*$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static string Key(Match word) { return word.Value.Replace('’', '\''); }
-        internal static bool SamePhrase(string a, string b)
+        internal static int WordCount(string text) { return Word.Matches(text).Count; }
+        private static readonly Regex OpenEnding = new Regex(@"\b(?:the|and|because|unless|whether|so that|in order to|would like to|going to)\s*[,.:…—-]*$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        internal static bool Incomplete(string speech)
         {
-            var first = Word.Matches(a);
-            return first.Count >= 4 && first.Cast<Match>().Select(Key).SequenceEqual(
-                Word.Matches(b).Cast<Match>().Select(Key), StringComparer.OrdinalIgnoreCase);
+            return HangingClause.IsMatch(speech) || (OpenEnding.IsMatch(speech) && WordCount(speech) >= 3);
         }
+        internal static string[] EchoWords(string s)
+        {
+            return Word.Matches(s).Cast<Match>().Select(w => Key(w).ToLowerInvariant()).ToArray();
+        }
+        internal static string AfterWords(string s, int count) { return s.Substring(Word.Matches(s)[count].Index); }
         internal static bool TryRead(string speech, string json, bool finish, out CaptionBatch result)
         {
             result = new CaptionBatch();
@@ -82,7 +87,7 @@ namespace Huiyi
                         if (pos >= source.Count || !String.Equals(Key(word), Key(source[pos]), StringComparison.OrdinalIgnoreCase)) return false;
                         pos++;
                     }
-                    if (!finish && pos == source.Count && HangingClause.IsMatch(english)) { pos = before; break; }
+                    if (!finish && pos == source.Count && Incomplete(english)) { pos = before; break; }
                     result.Cues.Add(new CaptionCue { English = english, Chinese = chinese });
                 }
                 // Recover the unsaid ending locally. The model cannot drop or rewrite words from this suffix.
@@ -100,7 +105,9 @@ namespace Huiyi
         {
             internal string Id, Previous = "", Text = "", Error;
             internal bool Ordered, Final;
-            internal bool MicLeak;
+            internal long Order;
+            internal SpeechStart Sound;
+            internal bool Registered;
             internal DateTime At = DateTime.UtcNow;
         }
         private readonly List<Turn> pending = new List<Turn>();
@@ -112,6 +119,8 @@ namespace Huiyi
         private readonly CancellationToken lifetime;
         private readonly Provider service;
         private readonly LiveFeed feed;
+        private readonly EchoGuard echo;
+        private readonly bool checkMic;
         private DateTime carryAt;
         private readonly Stopwatch clock = Stopwatch.StartNew();
         private readonly DispatcherTimer idle = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(220) };
@@ -126,10 +135,16 @@ namespace Huiyi
         {
             this.rows = rows; this.interpret = interpret; this.lifetime = lifetime; this.service = service;
             this.feed = feed;
+            if (feed != null && feed.Echo != null)
+            {
+                echo = feed.Echo.Captions;
+                checkMic = feed.Source.Microphone;
+            }
             idle.Tick += delegate {
                 if (lifetime.IsCancellationRequested) { idle.Stop(); return; }
                 long now = clock.ElapsedMilliseconds;
-                if (now - carrySince < 1800 || (now - lastVoice < 1400 && now - carrySince < 8500)) return;
+                if (now - carrySince < 1800 || (now - carrySince < 8500 &&
+                    (now - lastVoice < 1400 || pending.Any(x => !x.Final)))) return;
                 expired = true; idle.Stop(); Pump();
             };
         }
@@ -149,7 +164,7 @@ namespace Huiyi
                 if (feed != null)
                 {
                     var start = feed.NextStart();
-                    b.At = start.At; b.MicLeak = start.HasPlayback;
+                    b.At = start.At; b.Order = start.Order; b.Sound = start;
                 }
                 b.Ordered = true; b.Previous = evt.Previous ?? "";
                 pending.Remove(b);
@@ -163,18 +178,31 @@ namespace Huiyi
                 else if (evt.Kind == "final") { b.Final = true; b.Text = evt.Text ?? ""; }
                 else { b.Text += evt.Text; HeardSpeech(); }
             }
+            if (echo != null && !checkMic && b.Ordered && b.Final && !b.Registered)
+            {
+                b.Registered = true;
+                echo.Remember(b.Sound, b.Text, rows);
+            }
             Render();
             Pump();
         }
+        private bool PreviewAllowed(Turn turn)
+        {
+            if (!checkMic || turn.Error != null) return true;
+            var sound = turn.Sound;
+            if (sound == null) feed.Starts.TryPeek(out sound);
+            return !EchoGuard.Candidate(sound);
+        }
         private void Render()
         {
-            string visible = String.Join(" ", new[] { carry }.Concat(pending.Select(x => x.Text.Trim())).Where(s => s.Length > 0));
+            var shown = pending.Where(x => x.Text.Trim().Length > 0 && PreviewAllowed(x)).ToList();
+            string visible = String.Join(" ", new[] { carry }.Concat(shown.Select(x => x.Text.Trim())).Where(s => s.Length > 0));
             if (visible.Length == 0)
             {
                 if (preview != null) { rows.Remove(preview); preview = null; }
                 return;
             }
-            DateTime at = carry.Length > 0 ? carryAt : pending.First(x => x.Text.Trim().Length > 0).At;
+            DateTime at = carry.Length > 0 ? carryAt : shown[0].At;
             if (preview != null && preview.At != at) { rows.Remove(preview); preview = null; }
             if (preview == null)
             {
@@ -184,7 +212,7 @@ namespace Huiyi
             preview.English = visible;
             preview.State = busy ? "正在整理句意…" : carry.Length > 0 ? "等待后半句…" : "正在识别…";
         }
-        private void Publish(CaptionRow row, DateTime at, bool micLeak = false)
+        private void Publish(CaptionRow row, DateTime at, SpeechStart micSound = null)
         {
             row.At = at;
             if (feed != null)
@@ -193,26 +221,11 @@ namespace Huiyi
                 row.Label = feed.Label;
                 row.Accent = feed.Choice.Role == LiveRole.Self ? "#11664E" :
                     feed.Choice.Role == LiveRole.Other ? "#405E96" : "#805A27";
-                if (feed.Echo != null && !row.IsPreview && row.State.Length == 0)
+                if (checkMic && EchoGuard.Candidate(micSound) && !row.IsPreview && row.State.Length == 0)
                 {
-                    row.PlaybackRun = feed.Echo.Run;
-                    row.MicLeak = micLeak;
-                    // Preserve an intentional repeat. Only fold near-simultaneous matching speech
-                    // when the microphone waveform also contained sustained playback energy.
-                    for (int j = rows.Count - 1; j >= 0; j--)
-                    {
-                        var other = rows[j];
-                        double delta = (at - other.At).TotalMilliseconds;
-                        if (delta > 550) break;
-                        if (delta < -550 || other.Channel == row.Channel || other.PlaybackRun != row.PlaybackRun ||
-                            !(other.MicLeak || row.MicLeak) || !CaptionBatch.SamePhrase(other.English, row.English)) continue;
-                        var speaker = row.MicLeak ? other : row;
-                        var mic = row.MicLeak ? row : other;
-                        if (speaker.Chinese.Length == 0 && mic.Chinese.Length > 0) continue;
-                        if (row.MicLeak) return;
-                        rows.RemoveAt(j);
-                        break;
-                    }
+                    if (echo.Matches(micSound, row.English)) return;
+                    row.PlaybackRun = echo.Run;
+                    row.MicSound = micSound;
                 }
             }
             int i = rows.Count;
@@ -238,8 +251,16 @@ namespace Huiyi
             {
                 if (!b.Final || b.Error != null) break;
                 if (!ending && (!b.Ordered || (b.Previous.Length > 0 && b.Previous != last && !retired.Contains(b.Previous)))) break;
+                if (list.Count > 0 && feed != null)
+                {
+                    // Batch consecutive segments for interpretation, but keep exact ASR rows
+                    // and potential echo matches independent. Never cross the other speaker.
+                    var prior = list[list.Count - 1];
+                    if (!feed.Choice.Translate || EchoGuard.Candidate(prior.Sound) || EchoGuard.Candidate(b.Sound) ||
+                        (b.Order > 0 && b.Order != prior.Order + 1)) break;
+                }
                 list.Add(b); last = b.Id; length += b.Text.Length;
-                if (feed != null || length >= 900) break;
+                if (length >= 900) break;
             }
             return list;
         }
@@ -263,7 +284,17 @@ namespace Huiyi
                     bool finish = ending || expired || gap || carry.Length >= 1000;
                     if (take.Count == 0 && (carry.Length == 0 || !finish)) break;
                     DateTime at = carry.Length > 0 ? carryAt : take[0].At;
-                    bool micLeak = carry.Length == 0 && take.Count == 1 && take[0].MicLeak;
+                    int carriedWords = CaptionBatch.WordCount(carry);
+                    SpeechStart micSound = checkMic && take.Count == 1 ? take[0].Sound : null;
+                    if (EchoGuard.Candidate(micSound))
+                    {
+                        bool duplicate = await echo.CheckAsync(micSound, head.Text, lifetime);
+                        if (lifetime.IsCancellationRequested) break;
+                        if (pending.FirstOrDefault() != head) continue;
+                        if (duplicate) { Remove(head); Render(); continue; }
+                        string reply = echo.ReplyOnly(micSound, head.Text);
+                        if (reply != head.Text) { head.Text = reply; micSound = null; }
+                    }
                     string speech = String.Join(" ", new[] { carry }.Concat(take.Select(x => x.Text.Trim())).Where(s => s.Length > 0));
                     string earlier = Earlier();
                     CaptionBatch batch = null;
@@ -276,7 +307,8 @@ namespace Huiyi
                             if (feed != null && !feed.Choice.Translate)
                             {
                                 batch = new CaptionBatch();
-                                batch.Cues.Add(new CaptionCue { English = speech, Chinese = "" });
+                                if (!finish && CaptionBatch.Incomplete(speech)) batch.Tail = speech;
+                                else batch.Cues.Add(new CaptionCue { English = speech, Chinese = "" });
                             }
                             else batch = await interpret(speech, earlier, finish, lifetime);
                         }
@@ -295,14 +327,29 @@ namespace Huiyi
                     }
                     else if (batch != null)
                     {
+                        // Preserve the onset time of each cue even if the model combined
+                        // two audio segments or finished a clause carried over from before.
+                        int turnIndex = 0, spokenWords = 0, endWord = carriedWords;
+                        DateTime cueAt = at;
+                        Action advance = () => {
+                            while (spokenWords >= endWord && turnIndex < take.Count)
+                            {
+                                var part = take[turnIndex++];
+                                cueAt = part.At;
+                                endWord += CaptionBatch.WordCount(part.Text);
+                            }
+                        };
                         foreach (var cue in batch.Cues)
                         {
-                            Publish(new CaptionRow { English = cue.English, Chinese = cue.Chinese }, at, micLeak);
+                            advance();
+                            Publish(new CaptionRow { English = cue.English, Chinese = cue.Chinese }, cueAt, micSound);
+                            spokenWords += CaptionBatch.WordCount(cue.English);
                             context.Enqueue(cue.English);
                             while (context.Count > 2) context.Dequeue();
                         }
                         carry = batch.Tail;
-                        carryAt = batch.Cues.Count > 0 && take.Count > 0 ? take.Last().At : at;
+                        advance();
+                        carryAt = cueAt;
                         carrySince = clock.ElapsedMilliseconds;
                     }
                     Render();

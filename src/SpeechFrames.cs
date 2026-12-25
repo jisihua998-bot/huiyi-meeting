@@ -84,7 +84,8 @@ namespace Huiyi
 
     internal sealed class SpeechGate
     {
-        internal const int PauseMilliseconds = 1500;
+        internal const int PauseMilliseconds = 2200;
+        private readonly int pause;
         private readonly Action<byte[]> send;
         private readonly Queue<byte[]> lead = new Queue<byte[]>();
         private readonly List<byte> batch = new List<byte>(3840);
@@ -92,12 +93,16 @@ namespace Huiyi
         private double noise = 0.0007, speechLevel;
         private bool talking;
         public double LastLevel { get; private set; }
-        public SpeechGate(Action<byte[]> send) { this.send = send; }
+        public SpeechGate(Action<byte[]> send, int pause = PauseMilliseconds)
+        {
+            this.send = send;
+            this.pause = pause;
+        }
 
         internal static void Capture(CaptureAudio capture, AudioSource source, Action<byte[]> send, Action ready,
             Action<double> meter, CancellationToken stop)
         {
-            var gate = new SpeechGate(send);
+            var gate = new SpeechGate(send, source.Live == null ? PauseMilliseconds : source.Live.PauseMilliseconds);
             var clock = Stopwatch.StartNew();
             SpeechStart turn = null;
             Action<byte[]> accept = data => {
@@ -105,13 +110,25 @@ namespace Huiyi
                 gate.Push(data);
                 if (!wasTalking && gate.talking && source.Live != null)
                 {
-                    turn = new SpeechStart { At = DateTime.UtcNow.AddMilliseconds(source.Microphone && source.Live.Echo != null ? -60 : -20) };
+                    turn = new SpeechStart {
+                        At = DateTime.UtcNow.AddMilliseconds(source.Microphone && source.Live.Echo != null ? -60 : -20),
+                        Order = source.Live.Timeline.Next()
+                    };
                     source.Live.Starts.Enqueue(turn);
                 }
-                if (gate.talking && turn != null && source.Microphone && source.Live.Echo != null && gate.LastLevel > 0.0018)
+                if (gate.talking && turn != null)
                 {
-                    turn.Audible++;
-                    if (source.Live.Echo.Similar) turn.Similar++;
+                    turn.Frames++;
+                    if (gate.LastLevel > 0.0018)
+                    {
+                        turn.LastSound = turn.Frames;
+                        turn.Audible++;
+                        if (source.Microphone && source.Live.Echo != null)
+                        {
+                            if (source.Live.Echo.Similar) turn.Similar++;
+                            if (source.Live.Echo.Playing) turn.Alongside++;
+                        }
+                    }
                 }
                 if (clock.ElapsedMilliseconds >= 120) { meter(gate.LastLevel); clock.Restart(); }
             };
@@ -149,8 +166,10 @@ namespace Huiyi
             speechLevel = Math.Max(LastLevel, speechLevel * 0.987);
             double valleyLevel = Math.Max(threshold, Math.Min(0.016, speechLevel * 0.07));
             valley = LastLevel < valleyLevel ? valley + 1 : 0;
-            int targetValley = frames >= 900 ? 7 : 10;
-            if (quiet * 20 >= PauseMilliseconds || (frames >= 600 && valley >= targetValley) || frames >= 1250) Finish();
+            // Only shorten the wait close to the transport limit. Don't turn a breath
+            // into a new utterance halfway through a long question.
+            int valleyMs = frames >= 1100 ? 700 : 1200;
+            if (quiet * 20 >= pause || (frames >= 900 && valley * 20 >= valleyMs) || frames >= 1250) Finish();
         }
         private void Append(byte[] frame)
         {

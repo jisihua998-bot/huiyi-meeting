@@ -158,6 +158,7 @@ namespace Huiyi
             ICaptureClient capture = null;
             IntPtr format = IntPtr.Zero;
             bool started = false;
+            int pause = source.Live == null ? SpeechGate.PauseMilliseconds : source.Live.PauseMilliseconds;
             try
             {
                 stop.ThrowIfCancellationRequested();
@@ -185,7 +186,7 @@ namespace Huiyi
                     if (size == 0)
                     {
                         // A loopback endpoint can stop emitting packets when playback stops.
-                        if (gap != null && idle.ElapsedMilliseconds >= SpeechGate.PauseMilliseconds) { gap(); idle.Restart(); }
+                        if (gap != null && idle.ElapsedMilliseconds >= pause) { gap(); idle.Restart(); }
                         stop.WaitHandle.WaitOne(8);
                         continue;
                     }

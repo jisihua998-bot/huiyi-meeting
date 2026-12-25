@@ -47,6 +47,11 @@
               </StackPanel>
             </StackPanel>
           </Border>
+        <DockPanel Margin="0,0,0,11">
+          <TextBlock Text="停顿等待" Style="{StaticResource Label}" Margin="0,0,12,0"/>
+          <ComboBox x:Name="Pause" Width="178" Height="34" AutomationProperties.Name="停顿等待"/>
+          <TextBlock Text="等得越久，越不容易把一句话拆开。" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="12" Margin="12,0,0,0" Foreground="{StaticResource Muted}"/>
+        </DockPanel>
         <TextBlock Foreground="{StaticResource Muted}" TextWrapping="Wrap" FontSize="13" Text="每路都显示英文原文。双路收音分别转写，可能增加 API 费用。电脑外放时会自动抑制回声，戴耳机可减少串音。"/>
         <TextBlock FontSize="13" TextWrapping="Wrap" Foreground="#8A552C" Margin="0,7,0,0" Text="会议软件静音后，会译仍能听到麦克风。点「停止听译」可结束收音。"/>
       </StackPanel>
