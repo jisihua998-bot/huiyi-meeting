@@ -57,6 +57,7 @@ namespace Huiyi
         public const string VoiceModel = "gpt-live-transcribe";
         public const string DeepSeekModel = "deepseek-flash";
         private readonly string path, servicesPath;
+        internal string LivePath { get { return Path.ChangeExtension(path, "live.json"); } }
         private ApiProfile openAI = new ApiProfile(Provider.OpenAI), deepSeek = new ApiProfile(Provider.DeepSeek);
         public Provider Selected { get; private set; }
         public bool LocalLiveSpeech { get; private set; }

@@ -4,26 +4,24 @@ using System.Threading.Tasks;
 
 namespace Huiyi
 {
-    internal sealed class LocalListening : IListeningSession
+    // One Whisper model per listening run. Capture and segmentation stay independent.
+    // The Python worker's request/reply pipe accepts only one request at a time.
+    internal sealed class LocalListening : IDisposable
     {
-        private readonly LocalSpeechWorker engine;
-        private readonly CancellationTokenSource loading = new CancellationTokenSource();
-        private readonly DeepSeekListening segments;
-        private LocalRealtimeWorker worker;
-        public bool HasOpened { get { return segments.HasOpened; } }
+        private readonly LocalRealtimeWorker worker;
+        private readonly SemaphoreSlim access = new SemaphoreSlim(1, 1);
 
-        internal LocalListening(LocalSpeechWorker engine)
+        internal LocalListening(LocalRealtimeWorker worker) { this.worker = worker; }
+        internal IListeningSession CreateSession(CaptureAudio capture = null)
         {
-            this.engine = engine;
-            segments = new DeepSeekListening(CoreAudio.Capture, (unused, wav, cancel) => worker.TranscribeAsync(wav, cancel));
+            return new DeepSeekListening(capture ?? CoreAudio.Capture, Transcribe);
         }
-        public async Task RunAsync(string unused, AudioSource source, Action ready, Action<double> meter, Action<TurnEvent> publish)
+        private async Task<string> Transcribe(string unused, byte[] wav, CancellationToken token)
         {
-            using (worker = await engine.OpenLiveAsync(loading.Token).ConfigureAwait(false))
-                await segments.RunAsync("", source, ready, meter, publish).ConfigureAwait(false);
+            await access.WaitAsync(token).ConfigureAwait(false);
+            try { return await worker.TranscribeAsync(wav, token).ConfigureAwait(false); }
+            finally { access.Release(); }
         }
-        public void Stop() { loading.Cancel(); segments.Stop(); }
-        public void Abort() { loading.Cancel(); segments.Abort(); }
-        public void Dispose() { segments.Dispose(); loading.Dispose(); }
+        public void Dispose() { worker.Dispose(); access.Dispose(); }
     }
 }

@@ -1,5 +1,13 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="会译" Width="1030" Height="650" MinWidth="450" MinHeight="485" WindowStartupLocation="CenterScreen">
+        Title="会译" Width="1270" Height="730" MinWidth="450" MinHeight="485" WindowStartupLocation="CenterScreen">
+  <Window.Resources>
+    <Style x:Key="FocusLine" TargetType="TextBlock">
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Style.Triggers>
+        <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger>
+      </Style.Triggers>
+    </Style>
+  </Window.Resources>
   <Grid Background="#F3F5F0">
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <Border x:Name="HeaderBar" Background="#173F37" Padding="22,15">
@@ -15,11 +23,28 @@
         </StackPanel>
       </DockPanel>
     </Border>
-    <StackPanel x:Name="CompactTabs" Grid.Row="1" Visibility="Collapsed" Orientation="Horizontal" Margin="17,12,17,0">
-      <Button x:Name="WriteTab" Content="键盘翻译" Margin="0,0,6,0"/><Button x:Name="ListenTab" Content="实时听译"/>
-    </StackPanel>
-    <Grid x:Name="Columns" Grid.Row="2" Margin="17,17,17,8">
-      <Grid.ColumnDefinitions><ColumnDefinition Width="46*"/><ColumnDefinition Width="14"/><ColumnDefinition Width="54*"/></Grid.ColumnDefinitions>
+    <DockPanel x:Name="LiveToolbar" Grid.Row="1" LastChildFill="True" Margin="17,12,17,0">
+      <Button x:Name="Listen" DockPanel.Dock="Right" Margin="8,0,0,0" Content="开始听译" Style="{StaticResource Primary}"/>
+      <Button x:Name="MeetingConfig" DockPanel.Dock="Right" Content="会议配置" ToolTip="设置音源、设备、角色和中文翻译"/>
+      <StackPanel x:Name="CompactTabs" Orientation="Horizontal" VerticalAlignment="Center">
+        <Button x:Name="WriteTab" Content="键盘翻译" Margin="0,0,5,0"/>
+        <Button x:Name="AnswerTab" Content="会议应答" Margin="0,0,5,0"/>
+        <Button x:Name="ListenTab" Content="实时听译"/>
+      </StackPanel>
+      <TextBlock x:Name="ListenState" Text="待开始" Style="{StaticResource Label}" FontWeight="Normal" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" Margin="8,0,14,0"/>
+    </DockPanel>
+    <Grid x:Name="Columns" Grid.Row="2" Margin="17,12,17,8">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="30*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="38*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="32*"/></Grid.ColumnDefinitions>
+      <GridSplitter x:Name="Divider0" Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="Transparent" Cursor="SizeWE" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" ShowsPreview="True" ToolTip="拖动调整栏宽">
+        <GridSplitter.Template><ControlTemplate TargetType="GridSplitter">
+          <Border Background="{TemplateBinding Background}"><Border VerticalAlignment="Center" HorizontalAlignment="Center" Height="38" CornerRadius="2" Width="3" Background="#C0CEC4"/></Border>
+        </ControlTemplate></GridSplitter.Template>
+      </GridSplitter>
+      <GridSplitter x:Name="Divider1" Grid.Column="3" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="Transparent" Cursor="SizeWE" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" ShowsPreview="True" ToolTip="拖动调整栏宽">
+        <GridSplitter.Template><ControlTemplate TargetType="GridSplitter">
+          <Border Background="{TemplateBinding Background}"><Border VerticalAlignment="Center" HorizontalAlignment="Center" Height="38" CornerRadius="2" Width="3" Background="#C0CEC4"/></Border>
+        </ControlTemplate></GridSplitter.Template>
+      </GridSplitter>
       <Border x:Name="WriteCard" Style="{StaticResource Card}">
         <Grid>
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
@@ -64,24 +89,79 @@
           </Border>
         </Grid>
       </Border>
-      <Border x:Name="ListenCard" Grid.Column="2" Style="{StaticResource Card}">
+      <Border x:Name="AnswerCard" Grid.Column="2" Style="{StaticResource Card}">
         <Grid>
-          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-          <DockPanel LastChildFill="False"><Border Style="{StaticResource Direction}" Background="#EEF1F8" DockPanel.Dock="Right"><TextBlock Text="英 → 中" FontSize="12" FontWeight="SemiBold" Foreground="#465A7D"/></Border>
-            <TextBlock Text="实时听译" FontSize="23" FontWeight="SemiBold"/></DockPanel>
-          <TextBlock Grid.Row="1" Text="音频来源" Style="{StaticResource Label}" Margin="0,22,0,8"/>
-          <Grid Grid.Row="2"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-            <ComboBox x:Name="Sources" AutomationProperties.Name="音频来源" VerticalContentAlignment="Center" Height="37" Padding="8,3" ToolTip="线上会议选择耳机或扬声器，线下会议选择麦克风。"/>
-            <Button x:Name="Listen" Grid.Column="1" Margin="9,0,0,0" Content="开始听译" Style="{StaticResource Primary}" MinWidth="93"/>
-          </Grid>
-          <Border Grid.Row="3" BorderThickness="0,0,0,1" BorderBrush="{StaticResource Rule}" Margin="0,15,0,0" Padding="0,0,0,11">
-            <DockPanel LastChildFill="False">
-              <TextBlock x:Name="ListenState" Text="待开始" Style="{StaticResource Label}" FontWeight="Normal" Margin="0,0,8,0"/>
-              <ProgressBar x:Name="Meter" Width="51" Height="5" Minimum="0" Maximum="100" VerticalAlignment="Center" BorderThickness="0" Background="#DAE4DD" Foreground="#2F9774" ToolTip="当前输入音量" AutomationProperties.Name="当前输入音量"/>
-              <TextBlock DockPanel.Dock="Right" Text="双语字幕" Style="{StaticResource Label}" FontWeight="Normal"/>
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="11*"/><RowDefinition Height="10*"/></Grid.RowDefinitions>
+          <DockPanel LastChildFill="False">
+            <Button x:Name="FollowLatest" DockPanel.Dock="Right" Style="{StaticResource TextAction}" Content="回到最新" Visibility="Collapsed"/>
+            <Border x:Name="ReviewBadge" Style="{StaticResource Direction}" DockPanel.Dock="Right"><TextBlock Text="对话回看" FontSize="12" FontWeight="SemiBold" Foreground="#356553"/></Border>
+            <TextBlock Text="会议应答" FontSize="23" FontWeight="SemiBold"/>
+          </DockPanel>
+          <Grid Grid.Row="1" x:Name="Focus0" Margin="0,14,0,0">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+            <DockPanel Margin="0,0,0,7">
+              <TextBlock DockPanel.Dock="Right" Text="{Binding Time}" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center"/>
+              <TextBlock x:Name="FocusTitle0" Style="{StaticResource Label}" FontSize="14"/>
             </DockPanel>
-          </Border>
-          <Grid Grid.Row="4">
+            <Border Grid.Row="1" CornerRadius="9" Padding="14,12" Background="#F0F4FA">
+              <Grid>
+                <TextBlock x:Name="FocusHint0" Foreground="#576C89" FontSize="14" TextWrapping="Wrap"/>
+                <ScrollViewer x:Name="FocusScroll0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                  <StackPanel>
+                    <TextBlock Text="{Binding Label}" Foreground="{Binding Accent}" FontSize="13" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding English}" FontSize="20" FontWeight="SemiBold" Foreground="#243E5A" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                    <TextBlock Text="{Binding Chinese}" Style="{StaticResource FocusLine}" FontSize="18" Margin="0,6,0,0"/>
+                    <TextBlock Text="{Binding State}" Style="{StaticResource FocusLine}" Foreground="#795B35" FontSize="12" Margin="0,4,0,0"/>
+                  </StackPanel>
+                </ScrollViewer>
+              </Grid>
+            </Border>
+          </Grid>
+          <Grid Grid.Row="2" x:Name="Focus1" Margin="0,13,0,0">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+            <DockPanel Margin="0,0,0,7">
+              <TextBlock DockPanel.Dock="Right" Text="{Binding Time}" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center"/>
+              <TextBlock x:Name="FocusTitle1" Style="{StaticResource Label}" FontSize="14"/>
+            </DockPanel>
+            <Border Grid.Row="1" CornerRadius="9" Padding="14,12" Background="#EFF6F1">
+              <Grid>
+                <TextBlock x:Name="FocusHint1" Foreground="#536B65" FontSize="14" TextWrapping="Wrap"/>
+                <ScrollViewer x:Name="FocusScroll1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                  <StackPanel>
+                    <TextBlock Text="{Binding Label}" Foreground="{Binding Accent}" FontSize="13" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding English}" FontSize="21" FontWeight="SemiBold" Foreground="#174B3D" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                    <TextBlock Text="{Binding Chinese}" Style="{StaticResource FocusLine}" FontSize="18" Margin="0,6,0,0"/>
+                    <TextBlock Text="{Binding State}" Style="{StaticResource FocusLine}" Foreground="#795B35" FontSize="12" Margin="0,4,0,0"/>
+                  </StackPanel>
+                </ScrollViewer>
+              </Grid>
+            </Border>
+          </Grid>
+        </Grid>
+      </Border>
+      <Border x:Name="ListenCard" Grid.Column="4" Style="{StaticResource Card}">
+        <Grid>
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <DockPanel LastChildFill="False">
+            <Border Style="{StaticResource Direction}" Background="#EEF1F8" DockPanel.Dock="Right"><TextBlock x:Name="ModeLabel" FontSize="12" FontWeight="SemiBold" Foreground="#465A7D"/></Border>
+            <TextBlock Text="实时听译" FontSize="23" FontWeight="SemiBold"/>
+          </DockPanel>
+          <StackPanel Grid.Row="1" Margin="0,12,0,0">
+            <Grid x:Name="Lane0" Margin="0,0,0,8">
+              <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="50"/></Grid.ColumnDefinitions>
+              <TextBlock x:Name="Source0" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+              <TextBlock x:Name="State0" Grid.Column="1" FontSize="12" Margin="4,0,8,0" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+              <ProgressBar x:Name="Meter0" Grid.Column="2" Height="5" Minimum="0" Maximum="100" VerticalAlignment="Center" BorderThickness="0" Background="#DAE4DD" Foreground="#2F9774" ToolTip="音源 1 的输入音量" AutomationProperties.Name="音源 1 的输入音量"/>
+            </Grid>
+            <Grid x:Name="Lane1" Margin="0,0,0,8">
+              <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="50"/></Grid.ColumnDefinitions>
+              <TextBlock x:Name="Source1" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+              <TextBlock x:Name="State1" Grid.Column="1" FontSize="12" Margin="4,0,8,0" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+              <ProgressBar x:Name="Meter1" Grid.Column="2" Height="5" Minimum="0" Maximum="100" VerticalAlignment="Center" BorderThickness="0" Background="#DAE4DD" Foreground="#2F9774" ToolTip="音源 2 的输入音量" AutomationProperties.Name="音源 2 的输入音量"/>
+            </Grid>
+            <Border Height="1" Background="{StaticResource Rule}"/>
+          </StackPanel>
+          <Grid Grid.Row="2">
               <ListBox x:Name="Captions" BorderThickness="0" Background="Transparent" HorizontalContentAlignment="Stretch"
                        VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
                 <ListBox.Template><ControlTemplate TargetType="ListBox">
@@ -95,7 +175,11 @@
                 <ListBox.ItemTemplate><DataTemplate>
                   <Border BorderBrush="#E1E9E2" BorderThickness="0,0,0,1" Padding="1,12,7,12">
                     <StackPanel>
-                      <TextBlock Text="{Binding Time}" FontSize="11" Foreground="#66796F" FontFamily="Segoe UI"/>
+                      <DockPanel>
+                        <Button DockPanel.Dock="Right" Tag="FocusCaption" Content="固定查看" ToolTip="在会议应答栏固定这条字幕" IsEnabled="{Binding CanFocus}" Style="{StaticResource TextAction}" Padding="3,1" MinHeight="20" FontSize="12"/>
+                        <TextBlock Text="{Binding Label}" FontSize="13" Foreground="{Binding Accent}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding Time}" FontSize="11" Foreground="#66796F" FontFamily="Segoe UI" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                      </DockPanel>
                       <TextBlock Text="{Binding English}" TextWrapping="Wrap" FontSize="15" Foreground="#4E655B" Margin="0,3,0,0"/>
                       <TextBlock Text="{Binding Chinese}" TextWrapping="Wrap" FontSize="19" FontWeight="SemiBold" Foreground="#183D31" Margin="0,3,0,0">
                         <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding Chinese}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
@@ -116,11 +200,12 @@
               <TextBlock x:Name="EmptyHint" Text="开始后，英文原句和中文译文会逐句出现。" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" Margin="0,5,0,0"/>
             </StackPanel>
           </Grid>
-          <TextBlock x:Name="ListenNotice" Grid.Row="5" TextWrapping="Wrap" Foreground="#965223" FontSize="13"/>
+          <TextBlock x:Name="ListenNotice" Grid.Row="3" MaxHeight="84" TextWrapping="Wrap" Foreground="#965223" FontSize="13"/>
         </Grid>
       </Border>
     </Grid>
     <DockPanel Grid.Row="3" Margin="21,2,21,10" LastChildFill="True">
+      <TextBlock x:Name="MicStatus" DockPanel.Dock="Right" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" Foreground="#99512F" Margin="7,0,0,0"/>
       <Ellipse x:Name="KeyDot" Width="7" Height="7" Fill="#B48141" VerticalAlignment="Center" Margin="0,0,7,0"/>
       <TextBlock x:Name="Status" FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap" VerticalAlignment="Center"/>
     </DockPanel>

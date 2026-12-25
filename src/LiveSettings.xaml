@@ -1,0 +1,56 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="会议配置 · 会译" Width="548" MinWidth="430" MinHeight="370" SizeToContent="Height" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+  <Border Background="#F3F5F0" Padding="22,19">
+  <DockPanel>
+    <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+      <Button x:Name="Save" Content="保存配置" DockPanel.Dock="Right" Style="{StaticResource Primary}" IsDefault="True" Margin="10,0,0,0"/>
+      <Button Content="取消" DockPanel.Dock="Right" IsCancel="True"/>
+      <TextBlock x:Name="Problem" Foreground="#964A28" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="13" Margin="0,0,8,0"/>
+    </DockPanel>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel>
+        <DockPanel>
+          <Button x:Name="Refresh" Content="刷新设备" Style="{StaticResource TextAction}" DockPanel.Dock="Right"/>
+          <TextBlock Text="会议配置" FontSize="22" FontWeight="SemiBold"/>
+        </DockPanel>
+        <TextBlock Text="按设备标注发言。多人共用一个麦克风时，可选「不区分角色」。" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,12"/>
+        <WrapPanel Margin="0,0,0,12">
+          <Button x:Name="Playback" Content="仅电脑播放" Margin="0,0,7,0"/>
+          <Button x:Name="Dual" Content="电脑播放 + 麦克风" Margin="0,0,7,0"/>
+          <Button x:Name="Room" Content="仅麦克风"/>
+        </WrapPanel>
+          <Border Style="{StaticResource Card}" Padding="16,13" Margin="0,0,0,10">
+            <StackPanel>
+              <CheckBox x:Name="Enabled0" Content="启用音源 1" FontSize="15" FontWeight="SemiBold" VerticalContentAlignment="Center"/>
+              <StackPanel IsEnabled="{Binding IsChecked, ElementName=Enabled0}">
+                <StackPanel.Style><Style TargetType="StackPanel"><Style.Triggers><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.56"/></Trigger></Style.Triggers></Style></StackPanel.Style>
+                <ComboBox x:Name="Device0" Height="35" Margin="0,10,0,10" AutomationProperties.Name="音源 1 的设备" ToolTip="{Binding SelectedItem, RelativeSource={RelativeSource Self}}"/>
+                <DockPanel LastChildFill="False">
+                  <TextBlock Text="角色" Style="{StaticResource Label}" Margin="0,0,10,0"/>
+                  <ComboBox x:Name="Role0" Height="33" Width="143" AutomationProperties.Name="音源 1 的角色"/>
+                  <CheckBox x:Name="Translated0" Content="同时翻译成中文" VerticalContentAlignment="Center" VerticalAlignment="Center" Margin="22,0,0,0"/>
+                </DockPanel>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource Card}" Padding="16,13" Margin="0,0,0,10">
+            <StackPanel>
+              <CheckBox x:Name="Enabled1" Content="启用音源 2" FontSize="15" FontWeight="SemiBold" VerticalContentAlignment="Center"/>
+              <StackPanel IsEnabled="{Binding IsChecked, ElementName=Enabled1}">
+                <StackPanel.Style><Style TargetType="StackPanel"><Style.Triggers><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.56"/></Trigger></Style.Triggers></Style></StackPanel.Style>
+                <ComboBox x:Name="Device1" Height="35" Margin="0,10,0,10" AutomationProperties.Name="音源 2 的设备" ToolTip="{Binding SelectedItem, RelativeSource={RelativeSource Self}}"/>
+                <DockPanel LastChildFill="False">
+                  <TextBlock Text="角色" Style="{StaticResource Label}" Margin="0,0,10,0"/>
+                  <ComboBox x:Name="Role1" Height="33" Width="143" AutomationProperties.Name="音源 2 的角色"/>
+                  <CheckBox x:Name="Translated1" Content="同时翻译成中文" VerticalContentAlignment="Center" VerticalAlignment="Center" Margin="22,0,0,0"/>
+                </DockPanel>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        <TextBlock Foreground="{StaticResource Muted}" TextWrapping="Wrap" FontSize="13" Text="每路都显示英文原文。双路收音分别转写，可能增加 API 费用。电脑外放时会自动抑制回声，戴耳机可减少串音。"/>
+        <TextBlock FontSize="13" TextWrapping="Wrap" Foreground="#8A552C" Margin="0,7,0,0" Text="会议软件静音后，会译仍能听到麦克风。点「停止听译」可结束收音。"/>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+  </Border>
+</Window>

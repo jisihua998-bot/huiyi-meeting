@@ -10,6 +10,8 @@ namespace Huiyi
     {
         public string Id, Name;
         public bool Microphone;
+        internal string DefaultId;
+        internal LiveFeed Live;
         public override string ToString() { return Name; }
     }
 
@@ -87,6 +89,14 @@ namespace Huiyi
                 enumerator = (IDeviceEnumerator)new DeviceEnumerator();
                 for (int flow = 0; flow <= 1; flow++)
                 {
+                    IDevice current = null;
+                    try
+                    {
+                        enumerator.GetDefaultAudioEndpoint(flow, 1, out current);
+                        current.GetId(out result[flow].DefaultId);
+                    }
+                    catch (COMException) { /* A computer can have only a microphone or only playback. */ }
+                    finally { Release(current); }
                     IDeviceCollection devices = null;
                     try
                     {

@@ -99,10 +99,25 @@ namespace Huiyi
         {
             var gate = new SpeechGate(send);
             var clock = Stopwatch.StartNew();
-            capture(source, data => {
+            SpeechStart turn = null;
+            Action<byte[]> accept = data => {
+                bool wasTalking = gate.talking;
                 gate.Push(data);
+                if (!wasTalking && gate.talking && source.Live != null)
+                {
+                    turn = new SpeechStart { At = DateTime.UtcNow.AddMilliseconds(source.Microphone && source.Live.Echo != null ? -60 : -20) };
+                    source.Live.Starts.Enqueue(turn);
+                }
+                if (gate.talking && turn != null && source.Microphone && source.Live.Echo != null && gate.LastLevel > 0.0018)
+                {
+                    turn.Audible++;
+                    if (source.Live.Echo.Similar) turn.Similar++;
+                }
                 if (clock.ElapsedMilliseconds >= 120) { meter(gate.LastLevel); clock.Restart(); }
-            }, () => { gate.Finish(); meter(0); }, ready, stop);
+            };
+            Action gap = () => { gate.Finish(); meter(0); };
+            if (source.Live == null) capture(source, accept, gap, ready, stop);
+            else source.Live.Capture(capture, accept, gap, ready, stop);
             gate.Finish(); // A normal stop may end during speech, before the next silent gap.
         }
 

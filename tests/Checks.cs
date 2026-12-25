@@ -197,8 +197,7 @@ namespace Huiyi
                 var desk = new MainDesk(prefs, api, p => p == Provider.DeepSeek ? (IListeningSession)new DeepSeekListening(http, server.Asr, SimulatedCapture) :
                     new Listening(server.Realtime, SimulatedCapture), () => held);
                 var w = desk.Window;
-                w.WindowStartupLocation = WindowStartupLocation.Manual; w.Left = -15000; w.Top = -15000; w.ShowInTaskbar = false; w.ShowActivated = false;
-                w.Show();
+                Offscreen(w);
                 try
                 {
                     var settingsWindow = Assets.Read<Window>("Settings.xaml");
@@ -246,7 +245,8 @@ namespace Huiyi
                     await Until(() => output.Text.Length > 0 && output.Text != Fixture.Written, "visible streaming English", server);
                     await Until(() => output.Text == Fixture.Written && ((Button)w.FindName("Copy")).IsEnabled, "completed translation", server);
                     await Task.Delay(500);
-                    Must(input.Text == "下一条中文草稿" && output.Text == Fixture.Written, "Late response overwrote newer input or output.");
+                    Must(input.Text == "下一条中文草稿", "Late response overwrote the new input.");
+                    Must(output.Text == Fixture.Written, "Late response overwrote the new output.");
                     Console.WriteLine("PASS  " + provider + " keyboard panel, streaming English, overlapping requests and independent draft");
                     await CheckWordGuide(w, server, dir);
                     server.DropOnce = deepSeek ? 0 : 1;
@@ -333,7 +333,7 @@ namespace Huiyi
             var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             app.Resources.MergedDictionaries.Add(Assets.Read<ResourceDictionary>("Theme.xaml"));
             // Offscreen checks inject their own text and key events. Isolate them from the user's active IME composition.
-            var fixtureWindow = new Style(typeof(Window));
+            var fixtureWindow = new Style(typeof(Window), (Style)app.FindResource(typeof(Window)));
             fixtureWindow.Setters.Add(new Setter(InputMethod.IsInputMethodEnabledProperty, false));
             app.Resources.Add(typeof(Window), fixtureWindow);
             int result = 0;
@@ -342,7 +342,12 @@ namespace Huiyi
                 {
                     Environment.SetEnvironmentVariable("OPENAI_API_KEY", null, EnvironmentVariableTarget.Process);
                     Environment.SetEnvironmentVariable("DEEPSEEK_API_KEY", null, EnvironmentVariableTarget.Process);
-                    Audio(); TestPreferences(args[0]); ModelChecks(args[0]); await MeetingListChecks(args[0]);
+                    Audio(); TestPreferences(args[0]); ModelChecks(args[0]);
+                    await DualDesk(args[0]);
+                    await DualTransport(args[0], Provider.OpenAI);
+                    await DualTransport(args[0], Provider.DeepSeek);
+                    await SharedWhisper();
+                    await MeetingListChecks(args[0]);
                     await TermSheetChecks(args[0]); await CheckSounds(); await Segments();
                     await EngineChecks(args[0]);
                     await DesktopFlow(args[0], Provider.OpenAI);
