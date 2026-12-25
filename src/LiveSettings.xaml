@@ -30,6 +30,10 @@
                   <ComboBox x:Name="Role0" Height="33" Width="143" AutomationProperties.Name="音源 1 的角色"/>
                   <CheckBox x:Name="Translated0" Content="同时翻译成中文" VerticalContentAlignment="Center" VerticalAlignment="Center" Margin="22,0,0,0"/>
                 </DockPanel>
+                <WrapPanel Margin="0,10,0,0">
+                  <CheckBox x:Name="Questions0" Content="提取问题" VerticalContentAlignment="Center" Margin="0,0,20,0" ToolTip="对方和未分角色的音源默认开启。我方默认关闭。"/>
+                  <CheckBox x:Name="Context0" Content="用作应答前文" VerticalContentAlignment="Center" ToolTip="手动整理回答时，允许附上这一路的近期英文。"/>
+                </WrapPanel>
               </StackPanel>
             </StackPanel>
           </Border>
@@ -44,6 +48,10 @@
                   <ComboBox x:Name="Role1" Height="33" Width="143" AutomationProperties.Name="音源 2 的角色"/>
                   <CheckBox x:Name="Translated1" Content="同时翻译成中文" VerticalContentAlignment="Center" VerticalAlignment="Center" Margin="22,0,0,0"/>
                 </DockPanel>
+                <WrapPanel Margin="0,10,0,0">
+                  <CheckBox x:Name="Questions1" Content="提取问题" VerticalContentAlignment="Center" Margin="0,0,20,0" ToolTip="对方和未分角色的音源默认开启。我方默认关闭。"/>
+                  <CheckBox x:Name="Context1" Content="用作应答前文" VerticalContentAlignment="Center" ToolTip="手动整理回答时，允许附上这一路的近期英文。"/>
+                </WrapPanel>
               </StackPanel>
             </StackPanel>
           </Border>
@@ -52,6 +60,7 @@
           <ComboBox x:Name="Pause" Width="178" Height="34" AutomationProperties.Name="停顿等待"/>
           <TextBlock Text="等得越久，越不容易把一句话拆开。" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="12" Margin="12,0,0,0" Foreground="{StaticResource Muted}"/>
         </DockPanel>
+        <TextBlock Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,6" Text="双语字幕随翻译提取问题，仅英文时在本机判断。手动整理回答时，所选发言、要点和启用的前文会发给当前文字服务。"/>
         <TextBlock Foreground="{StaticResource Muted}" TextWrapping="Wrap" FontSize="13" Text="每路都显示英文原文。双路收音分别转写，可能增加 API 费用。电脑外放时会自动抑制回声，戴耳机可减少串音。"/>
         <TextBlock FontSize="13" TextWrapping="Wrap" Foreground="#8A552C" Margin="0,7,0,0" Text="会议软件静音后，会译仍能听到麦克风。点「停止听译」可结束收音。"/>
       </StackPanel>

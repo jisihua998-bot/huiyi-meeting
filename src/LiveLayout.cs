@@ -150,6 +150,7 @@ namespace Huiyi
         private void PinCaption(CaptionRow row)
         {
             pinned = row;
+            DisplayReplies(false);
             SelectPanel(1, true);
             UpdateFocus();
         }
@@ -173,7 +174,6 @@ namespace Huiyi
                 if (first != null && second != null) break;
             }
             Get<Button>("FollowLatest").Visibility = Show(pinned != null);
-            Get<Border>("ReviewBadge").Visibility = Show(pinned == null);
             ShowFocus(0, pinned ?? first, pinned != null ? "已固定" : pair ? Headline(order[0]) : "最新发言",
                 "开始听译后，这里会跟随最新发言。选择字幕旁的「固定查看」，可停在想细看的那一句。");
             bool same = pinned != null && pinned != first && (pinned == second || !pair);

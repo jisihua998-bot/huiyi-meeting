@@ -19,6 +19,9 @@ namespace Huiyi
         internal DateTime At = DateTime.UtcNow;
         internal int Channel = -1;
         internal bool IsPreview;
+        internal object Conversation;
+        internal bool IncludeContext;
+        public bool IsQuestion { get; internal set; }
         internal object PlaybackRun;
         internal SpeechStart MicSound;
         public bool CanFocus { get { return !IsPreview && !String.IsNullOrWhiteSpace(English); } }
@@ -44,6 +47,7 @@ namespace Huiyi
     internal sealed class CaptionCue
     {
         internal string English, Chinese;
+        internal bool? Question;
     }
 
     internal sealed class CaptionBatch
@@ -88,7 +92,9 @@ namespace Huiyi
                         pos++;
                     }
                     if (!finish && pos == source.Count && Incomplete(english)) { pos = before; break; }
-                    result.Cues.Add(new CaptionCue { English = english, Chinese = chinese });
+                    object flag;
+                    bool? question = obj.TryGetValue("question", out flag) && flag is bool ? (bool?)flag : null;
+                    result.Cues.Add(new CaptionCue { English = english, Chinese = chinese, Question = question });
                 }
                 // Recover the unsaid ending locally. The model cannot drop or rewrite words from this suffix.
                 if (pos < source.Count) result.Tail = pos == 0 ? speech : speech.Substring(source[pos].Index);
@@ -212,12 +218,17 @@ namespace Huiyi
             preview.English = visible;
             preview.State = busy ? "正在整理句意…" : carry.Length > 0 ? "等待后半句…" : "正在识别…";
         }
-        private void Publish(CaptionRow row, DateTime at, SpeechStart micSound = null)
+        private void Publish(CaptionRow row, DateTime at, SpeechStart micSound = null, bool? question = null)
         {
             row.At = at;
             if (feed != null)
             {
                 row.Channel = feed.Index;
+                row.Service = service;
+                row.Conversation = feed.Timeline;
+                row.IncludeContext = feed.Choice.Context;
+                row.IsQuestion = row.CanFocus && (row.State.Length == 0 || row.Retry) &&
+                    feed.Choice.Ask && (question ?? MeetingReplies.LooksLikeQuestion(row.English));
                 row.Label = feed.Label;
                 row.Accent = feed.Choice.Role == LiveRole.Self ? "#11664E" :
                     feed.Choice.Role == LiveRole.Other ? "#405E96" : "#805A27";
@@ -342,7 +353,7 @@ namespace Huiyi
                         foreach (var cue in batch.Cues)
                         {
                             advance();
-                            Publish(new CaptionRow { English = cue.English, Chinese = cue.Chinese }, cueAt, micSound);
+                            Publish(new CaptionRow { English = cue.English, Chinese = cue.Chinese }, cueAt, micSound, cue.Question);
                             spokenWords += CaptionBatch.WordCount(cue.English);
                             context.Enqueue(cue.English);
                             while (context.Count > 2) context.Dequeue();

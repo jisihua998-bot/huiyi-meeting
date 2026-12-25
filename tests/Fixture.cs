@@ -20,6 +20,11 @@ namespace Huiyi
         internal readonly Uri Responses, DeepResponses, Asr, Realtime;
         internal int Commits, AudioPackets, Requests, LastTries, Connections, DropOnce, WordRequests;
         internal int Uploads, OpenAIRequests, DeepSeekRequests, NextAsrStatus;
+        internal int ReplyRequests, QuestionSchemas;
+        internal volatile Dictionary<string, object> LastReply;
+        internal const string Answer = "Friday, provided the client confirms.";
+        internal const string ShortAnswer = "Friday, if confirmed.";
+        internal const string SoftAnswer = "We're aiming for Friday, subject to confirmation.";
         internal volatile bool SawTerminalStop;
         internal static readonly string[] English = { "What is the deadline?", "Could you send the draft?", "I can follow up on Monday." };
         internal static readonly string[] Chinese = { "截止日期是什么时候？", "你能把初稿发过来吗？", "我可以在周一跟进。" };
@@ -101,7 +106,24 @@ namespace Huiyi
             string earlier = "";
             if (structured != null || input.StartsWith("{"))
             {
-                var packet = Json.Read(input); earlier = Json.Str(packet, "earlier"); input = Json.Str(packet, "speech");
+                var packet = Json.Read(input);
+                if (packet.ContainsKey("replyMode"))
+                {
+                    if (structured != null || !Json.Str(body, "instructions").Contains("spoken English reply"))
+                        throw new Exception("Wrong reply contract.");
+                    LastReply = packet;
+                    Interlocked.Increment(ref ReplyRequests);
+                    string mode = Json.Str(packet, "replyMode"), points = Json.Str(packet, "points");
+                    string reply = mode == "Shorten" ? ShortAnswer : mode == "Soften" ? SoftAnswer : Answer;
+                    ctx.Response.SendChunked = true;
+                    ctx.Response.ContentType = "text/event-stream; charset=utf-8";
+                    await Write(ctx.Response.OutputStream, "data: " + Json.Encode(new { type = "response.output_text.delta", delta = "Friday" }) + "\n\n").ConfigureAwait(false);
+                    if (points == "断流") return;
+                    await Task.Delay(180).ConfigureAwait(false);
+                    await Write(ctx.Response.OutputStream, "data: " + Json.Encode(new { type = "response.completed", response = new { output = new[] { new { type = "message", content = new[] { new { type = "output_text", text = reply } } } } } }) + "\n\n").ConfigureAwait(false);
+                    return;
+                }
+                earlier = Json.Str(packet, "earlier"); input = Json.Str(packet, "speech");
             }
             int index = Array.IndexOf(English, input);
             var instructions = Json.Str(body, "instructions");
@@ -123,7 +145,15 @@ namespace Huiyi
                 if (Json.Str(structured, "name") != "meeting_captions") throw new Exception("Wrong subtitle schema.");
                 var pieces = English.Select((text, i) => new { english = text, chinese = Chinese[i] }).Where(x => input.Contains(x.english)).ToArray();
                 if (String.Join(" ", pieces.Select(x => x.english)) != input) throw new Exception("Missing/reordered speech in caption request: " + input);
-                result = Json.Encode(new { captions = pieces });
+                var caption = Json.Obj(Json.Obj(Json.Obj(Json.Obj(structured, "schema"), "properties"), "captions"), "items");
+                if (Json.Obj(caption, "properties").ContainsKey("question"))
+                {
+                    if (!instructions.Contains("question=true") || !Json.Encode(caption["required"]).Contains("question"))
+                        throw new Exception("Question field was not required and described.");
+                    Interlocked.Increment(ref QuestionSchemas);
+                    result = Json.Encode(new { captions = pieces.Select(p => new { p.english, p.chinese, question = p.english.EndsWith("?") }).ToArray() });
+                }
+                else result = Json.Encode(new { captions = pieces });
             }
             if (input == "第一句") { await Task.Delay(450).ConfigureAwait(false); result = "Old response."; }
             if (index == 0) await Task.Delay(100).ConfigureAwait(false); // Translation completions can also be reordered.

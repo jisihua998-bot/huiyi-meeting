@@ -79,6 +79,7 @@ namespace Huiyi
             listen.Content = "停止听译"; listenNotice.Text = "";
             listeningService = local ? "本地 Whisper" : profile.Service.ToString();
             ClearFocus();
+            StartReplyRun();
             LocalListening shared = null;
             try
             {
@@ -145,7 +146,7 @@ namespace Huiyi
                     SpeechStart unused;
                     while (feed.Starts.TryDequeue(out unused)) { }
                     var book = new CaptionSession(rows, (speech, earlier, finish, token) =>
-                        translator.CaptionsAsync(profile, speech, earlier, finish, token), shutdown.Token, profile.Service, feed);
+                        translator.CaptionsAsync(profile, speech, earlier, finish, token, feed.Choice.Ask), shutdown.Token, profile.Service, feed);
                     Exception failure = null;
                     Task lastEvent = Task.FromResult(true);
                     try

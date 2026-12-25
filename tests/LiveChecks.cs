@@ -168,6 +168,8 @@ namespace Huiyi
             w.Left = -15000; w.Top = -15000; w.ShowInTaskbar = false; w.ShowActivated = false;
             // Fake frames and programmatic drafts need no keyboard focus or active system IME.
             ((TextBox)w.FindName("Input")).Focusable = false;
+            ((TextBox)w.FindName("ReplyPoints")).Focusable = false;
+            ((TextBox)w.FindName("ReplyEnglish")).Focusable = false;
             w.Show();
         }
 

@@ -359,6 +359,8 @@ namespace Huiyi
                     Environment.SetEnvironmentVariable("DEEPSEEK_API_KEY", null, EnvironmentVariableTarget.Process);
                     Audio(); TestPreferences(args[0]); ModelChecks(args[0]);
                     await DualDesk(args[0]);
+                    await ReplyChecks(args[0], Provider.OpenAI);
+                    await ReplyChecks(args[0], Provider.DeepSeek);
                     await DualTransport(args[0], Provider.OpenAI);
                     await DualTransport(args[0], Provider.DeepSeek);
                     await SharedWhisper();

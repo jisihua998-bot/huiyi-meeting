@@ -58,13 +58,21 @@ namespace Huiyi
             return SendAsync(profile, instructions, input, changed, cancel);
         }
 
-        internal async Task<CaptionBatch> CaptionsAsync(ApiProfile profile, string speech, string earlier, bool finish, CancellationToken cancel)
+        internal async Task<CaptionBatch> CaptionsAsync(ApiProfile profile, string speech, string earlier, bool finish,
+            CancellationToken cancel, bool questions = false)
         {
             var str = new { type = "string" };
-            var cue = new { type = "object", properties = new { english = str, chinese = str }, required = new[] { "english", "chinese" }, additionalProperties = false };
+            var fields = new Dictionary<string, object> { { "english", str }, { "chinese", str } };
+            string instructions = Segment;
+            if (questions)
+            {
+                fields["question"] = new { type = "boolean" };
+                instructions += " For each caption set question=true only when the current speaker seeks a reply, clarification, confirmation, decision or action from the other participants. Include indirect requests and follow-ups even without a question mark. Exclude rhetorical, quoted or self-answered questions, narration, and questions that occur only in earlier context. Never supply an answer.";
+            }
+            var cue = new { type = "object", properties = fields, required = new List<string>(fields.Keys), additionalProperties = false };
             var schema = new { type = "object", properties = new { captions = new { type = "array", items = cue } }, required = new[] { "captions" }, additionalProperties = false };
             var input = Json.Encode(new { earlier = earlier, speech = speech, finish = finish });
-            string reply = await SendAsync(profile, Segment, input, null, cancel, "meeting_captions", schema).ConfigureAwait(false);
+            string reply = await SendAsync(profile, instructions, input, null, cancel, "meeting_captions", schema).ConfigureAwait(false);
             CaptionBatch result;
             if (CaptionBatch.TryRead(speech, reply, finish, out result)) return result;
             // A model can rewrite a number or drop a word despite the schema. Keep the original words.

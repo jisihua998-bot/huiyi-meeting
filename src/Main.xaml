@@ -92,15 +92,67 @@
       <Border x:Name="AnswerCard" Grid.Column="2" Style="{StaticResource Card}">
         <Grid>
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="11*"/><RowDefinition Height="10*"/></Grid.RowDefinitions>
-          <DockPanel LastChildFill="False">
-            <Button x:Name="FollowLatest" DockPanel.Dock="Right" Style="{StaticResource TextAction}" Content="回到最新" Visibility="Collapsed"/>
-            <Border x:Name="ReviewBadge" Style="{StaticResource Direction}" DockPanel.Dock="Right"><TextBlock Text="对话回看" FontSize="12" FontWeight="SemiBold" Foreground="#356553"/></Border>
-            <TextBlock Text="会议应答" FontSize="23" FontWeight="SemiBold"/>
+          <DockPanel>
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+              <Button x:Name="ShowQuestions" Content="待答 0" Style="{StaticResource TextAction}" ToolTip="查看问题列表和回答草稿"/>
+              <Button x:Name="ShowReview" Content="回看" Style="{StaticResource TextAction}" Margin="4,0,0,0" ToolTip="回看双方发言"/>
+            </StackPanel>
+            <TextBlock Text="会议应答" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center"/>
           </DockPanel>
+          <Grid x:Name="ReplyPanel" Grid.Row="1" Grid.RowSpan="2" Margin="0,12,0,0" Visibility="Collapsed">
+            <StackPanel x:Name="NoQuestion" VerticalAlignment="Center" Margin="12">
+              <TextBlock Text="等待提问" HorizontalAlignment="Center" FontSize="18" FontWeight="SemiBold"/>
+              <TextBlock Text="听到提问后，问题会列在这里。也可以点任意一条字幕旁的「应答」，再写下你想说的要点。" TextAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,10,0,0"/>
+            </StackPanel>
+            <ScrollViewer x:Name="ReplyScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed">
+              <StackPanel Margin="0,0,3,0">
+                <DockPanel>
+                  <Button x:Name="ResolveQuestion" DockPanel.Dock="Right" Style="{StaticResource TextAction}" Content="标为已答" Margin="5,0,0,0" ToolTip="只更新本地状态，不发送回答"/>
+                  <ComboBox x:Name="QuestionChoice" Height="33" AutomationProperties.Name="本轮问题和手动选中的发言" ToolTip="切换问题，每个问题各自保留草稿"/>
+                </DockPanel>
+                <Border CornerRadius="9" Background="#EFF4FA" Padding="11,8" Margin="0,8,0,0">
+                  <ScrollViewer x:Name="QuestionScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="110">
+                    <Grid>
+                      <StackPanel x:Name="QuestionText">
+                        <TextBlock Text="{Binding English}" FontWeight="SemiBold" Foreground="#243E5A" FontSize="17" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Chinese}" FontSize="16" Style="{StaticResource FocusLine}" Margin="0,4,0,0"/>
+                      </StackPanel>
+                      <TextBlock x:Name="ReplyHistory" Visibility="Collapsed" TextWrapping="Wrap" Foreground="#243E5A" FontSize="14"/>
+                    </Grid>
+                  </ScrollViewer>
+                </Border>
+                <DockPanel Margin="0,5,0,6">
+                  <Button x:Name="ShowHistory" Content="查看前文" Style="{StaticResource TextAction}" DockPanel.Dock="Right"/>
+                  <CheckBox x:Name="WithHistory" Content="带上前文" FontSize="13" Foreground="{StaticResource Muted}" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
+                </DockPanel>
+                <TextBlock Text="我的回答要点" Style="{StaticResource Label}"/>
+                <Grid Margin="0,5,0,0">
+                  <TextBox x:Name="ReplyPoints" Height="58" FontSize="16" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="我的回答要点"/>
+                  <TextBlock x:Name="PointsHint" Text="用中文写要点，如「周五前，等客户确认」" Foreground="#71837A" IsHitTestVisible="False" TextWrapping="Wrap" Margin="11,10"/>
+                </Grid>
+                <DockPanel Margin="0,8,0,6">
+                  <Button x:Name="Compose" Content="整理回答" Style="{StaticResource Primary}" Padding="14,5" ToolTip="用当前文字服务整理选中的发言、要点和已勾选的前文（Ctrl + Enter）"/>
+                  <TextBlock x:Name="ReplyNotice" VerticalAlignment="Center" TextWrapping="Wrap" FontSize="12" Foreground="#6A5937" Margin="9,0,0,0"/>
+                </DockPanel>
+                <DockPanel Margin="0,0,0,4">
+                  <Button x:Name="CopyReply" Content="复制" DockPanel.Dock="Right" Style="{StaticResource TextAction}"/>
+                  <TextBlock Text="英文回答 · 可直接编辑" Style="{StaticResource Label}"/>
+                </DockPanel>
+                <TextBox x:Name="ReplyEnglish" Height="104" Background="#ECF4EE" Foreground="#174B3D" AutomationProperties.Name="英文回答"
+                         TextWrapping="Wrap" FontSize="20" FontWeight="SemiBold" VerticalScrollBarVisibility="Auto" AcceptsReturn="True"/>
+                <WrapPanel Margin="0,7,0,0">
+                  <Button x:Name="ShortenReply" Content="更简短" Padding="9,4" FontSize="13" ToolTip="压缩当前英文回答，保留条件和数字"/>
+                  <Button x:Name="SoftenReply" Content="更委婉" Padding="9,4" FontSize="13" Margin="6,0,0,0" ToolTip="调整当前英文的语气，不改变承诺"/>
+                  <Button x:Name="UndoReply" Content="还原" Style="{StaticResource TextAction}" Margin="4,0,0,0" ToolTip="还原上一次整理或改写前的英文"/>
+                </WrapPanel>
+              </StackPanel>
+            </ScrollViewer>
+          </Grid>
           <Grid Grid.Row="1" x:Name="Focus0" Margin="0,14,0,0">
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
             <DockPanel Margin="0,0,0,7">
               <TextBlock DockPanel.Dock="Right" Text="{Binding Time}" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center"/>
+              <Button x:Name="FollowLatest" DockPanel.Dock="Right" Style="{StaticResource TextAction}" Content="回到最新" Visibility="Collapsed" Margin="0,0,4,0"/>
               <TextBlock x:Name="FocusTitle0" Style="{StaticResource Label}" FontSize="14"/>
             </DockPanel>
             <Border Grid.Row="1" CornerRadius="9" Padding="14,12" Background="#F0F4FA">
@@ -176,8 +228,13 @@
                   <Border BorderBrush="#E1E9E2" BorderThickness="0,0,0,1" Padding="1,12,7,12">
                     <StackPanel>
                       <DockPanel>
+                        <Button DockPanel.Dock="Right" Tag="AnswerCaption" Content="应答" ToolTip="用这条发言整理回答" IsEnabled="{Binding CanFocus}" Padding="4,1" MinHeight="20" FontSize="12">
+                          <Button.Style><Style TargetType="Button" BasedOn="{StaticResource TextAction}">
+                            <Style.Triggers><DataTrigger Binding="{Binding IsQuestion}" Value="True"><Setter Property="Background" Value="#DFF0E6"/><Setter Property="FontWeight" Value="SemiBold"/></DataTrigger></Style.Triggers>
+                          </Style></Button.Style>
+                        </Button>
                         <Button DockPanel.Dock="Right" Tag="FocusCaption" Content="固定查看" ToolTip="在会议应答栏固定这条字幕" IsEnabled="{Binding CanFocus}" Style="{StaticResource TextAction}" Padding="3,1" MinHeight="20" FontSize="12"/>
-                        <TextBlock Text="{Binding Label}" FontSize="13" Foreground="{Binding Accent}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding Label}" FontSize="12" Foreground="{Binding Accent}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                         <TextBlock Text="{Binding Time}" FontSize="11" Foreground="#66796F" FontFamily="Segoe UI" Margin="8,0,0,0" VerticalAlignment="Center"/>
                       </DockPanel>
                       <TextBlock Text="{Binding English}" TextWrapping="Wrap" FontSize="15" Foreground="#4E655B" Margin="0,3,0,0"/>

@@ -17,6 +17,10 @@ namespace Huiyi
         public string DeviceId { get; set; }
         public LiveRole Role { get; set; }
         public bool Translate { get; set; }
+        public bool? ExtractQuestions { get; set; }
+        public bool? IncludeContext { get; set; }
+        internal bool Ask { get { return ExtractQuestions ?? Role != LiveRole.Self; } }
+        internal bool Context { get { return IncludeContext ?? true; } }
         internal string Label { get { return Role == LiveRole.Self ? "我方" : Role == LiveRole.Other ? "对方" : "未分角色"; } }
         internal string Kind { get { return Microphone ? "麦克风" : "电脑播放"; } }
 
@@ -104,6 +108,8 @@ namespace Huiyi
             var devices = new ComboBox[2];
             var roles = new ComboBox[2];
             var translated = new CheckBox[2];
+            var questions = new CheckBox[2];
+            var contexts = new CheckBox[2];
             for (int i = 0; i < 2; i++)
             {
                 enabled[i] = (CheckBox)dialog.FindName("Enabled" + i);
@@ -111,6 +117,12 @@ namespace Huiyi
                 roles[i] = (ComboBox)dialog.FindName("Role" + i);
                 roles[i].ItemsSource = new[] { "对方", "我方", "不区分角色" };
                 translated[i] = (CheckBox)dialog.FindName("Translated" + i);
+                questions[i] = (CheckBox)dialog.FindName("Questions" + i);
+                contexts[i] = (CheckBox)dialog.FindName("Context" + i);
+                int lane = i;
+                roles[i].SelectionChanged += delegate {
+                    questions[lane].IsChecked = roles[lane].SelectedIndex != (int)LiveRole.Self;
+                };
             }
             Action<LiveSettings> show = preset => {
                 var available = enumerate();
@@ -129,6 +141,8 @@ namespace Huiyi
                     enabled[i].IsChecked = choice.Enabled;
                     roles[i].SelectedIndex = (int)choice.Role;
                     translated[i].IsChecked = choice.Translate;
+                    questions[i].IsChecked = choice.Ask;
+                    contexts[i].IsChecked = choice.Context;
                 }
                 error.Text = "";
             };
@@ -140,7 +154,8 @@ namespace Huiyi
                     var device = (AudioSource)devices[i].SelectedItem;
                     draft.Inputs[i] = new LiveChoice { Enabled = enabled[i].IsChecked == true,
                         DeviceId = device.Id, Microphone = device.Microphone, Role = (LiveRole)roles[i].SelectedIndex,
-                        Translate = translated[i].IsChecked == true };
+                        Translate = translated[i].IsChecked == true,
+                        ExtractQuestions = questions[i].IsChecked == true, IncludeContext = contexts[i].IsChecked == true };
                 }
                 return draft;
             };

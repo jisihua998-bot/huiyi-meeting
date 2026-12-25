@@ -132,6 +132,7 @@ namespace Huiyi
                 Get<Button>("Pin").Content = Window.Topmost ? "已置顶" : "窗口置顶";
             };
             InitializeLive(enumerate ?? CoreAudio.Sources);
+            InitializeReplies(readModifiers);
             Window.AddHandler(Button.ClickEvent, new RoutedEventHandler(delegate(object sender, RoutedEventArgs e) {
                 var button = e.OriginalSource as Button;
                 if (button == null) return;
@@ -139,6 +140,7 @@ namespace Huiyi
                 if (row == null) return;
                 if (Object.Equals(button.Tag, "RetryCaption") && row.Retry) TranslateCaption(row);
                 if (Object.Equals(button.Tag, "FocusCaption") && row.CanFocus) PinCaption(row);
+                if (Object.Equals(button.Tag, "AnswerCaption") && row.CanFocus) QueueQuestion(row, true);
             }));
             Window.SizeChanged += delegate { Layout(); };
             Window.Loaded += delegate { Layout(); input.Focus(); };
@@ -166,6 +168,9 @@ namespace Huiyi
             var grid = Get<Grid>("Columns");
             bool narrow = LayoutColumns(grid);
             bool shortWindow = Window.ActualHeight > 0 && Window.ActualHeight < 600;
+            RefreshCounter();
+            Get<ScrollViewer>("QuestionScroll").MaxHeight = shortWindow ? 74 : 92;
+            wording.Height = Math.Max(83, Math.Min(240, Window.ActualHeight - 638));
             input.Height = shortWindow ? 48 : 84;
             spoken.FontSize = shortWindow ? 21 : 24;
             Get<DockPanel>("WriteHeading").Visibility = Show(!(narrow && shortWindow));
