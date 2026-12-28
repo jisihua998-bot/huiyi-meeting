@@ -11,16 +11,18 @@
   <Grid Background="#F3F5F0">
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <Border x:Name="HeaderBar" Background="#173F37" Padding="22,15">
-      <DockPanel LastChildFill="False">
+      <DockPanel>
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
           <Image x:Name="Logo" Width="36" Height="36" RenderOptions.BitmapScalingMode="HighQuality"/>
           <TextBlock Text="会译" FontSize="25" FontWeight="SemiBold" Foreground="#FFFFFF" Margin="11,0,0,1" VerticalAlignment="Center"/>
         </StackPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button x:Name="Materials" Content="会议资料" Background="#E4EFE5" BorderBrush="#E4EFE5" Foreground="#174A3D" FontSize="13" Margin="0,0,8,0" ToolTip="管理项目背景和文件，在本地检索原文"/>
           <Button x:Name="Meetings" Content="会议记录" Background="#E4EFE5" BorderBrush="#E4EFE5" Foreground="#174A3D" FontSize="13" Margin="0,0,8,0"/>
           <Button x:Name="Pin" Content="窗口置顶" Background="#244D44" BorderBrush="#517168" Foreground="#E1EFE6" FontSize="13" Margin="0,0,8,0" ToolTip="将会译保持在其他窗口上方"/>
           <Button x:Name="Settings" Content="API 设置" Background="#E4EFE5" BorderBrush="#E4EFE5" Foreground="#174A3D" FontSize="13" FontWeight="SemiBold"/>
         </StackPanel>
+        <TextBlock x:Name="ProjectTitle" Foreground="#C1DED2" Margin="18,0,12,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
       </DockPanel>
     </Border>
     <DockPanel x:Name="LiveToolbar" Grid.Row="1" LastChildFill="True" Margin="17,12,17,0">
@@ -121,10 +123,11 @@
                     </Grid>
                   </ScrollViewer>
                 </Border>
-                <DockPanel Margin="0,5,0,6">
-                  <Button x:Name="ShowHistory" Content="查看前文" Style="{StaticResource TextAction}" DockPanel.Dock="Right"/>
+                <WrapPanel Margin="0,5,0,6">
                   <CheckBox x:Name="WithHistory" Content="带上前文" FontSize="13" Foreground="{StaticResource Muted}" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
-                </DockPanel>
+                  <Button x:Name="ShowHistory" Content="查看前文" Style="{StaticResource TextAction}" Margin="4,0,0,0"/>
+                  <Button x:Name="FindMaterials" Content="查资料" FontWeight="SemiBold" Style="{StaticResource TextAction}" ToolTip="用这条问题的中英文在当前项目检索，不发送给模型"/>
+                </WrapPanel>
                 <TextBlock Text="我的回答要点" Style="{StaticResource Label}"/>
                 <Grid Margin="0,5,0,0">
                   <TextBox x:Name="ReplyPoints" Height="58" FontSize="16" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="我的回答要点"/>

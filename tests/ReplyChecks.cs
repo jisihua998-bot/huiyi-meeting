@@ -101,6 +101,8 @@ namespace Huiyi
                     Press((Button)w.FindName("ShowHistory"));
                     var first = (ReplyDraft)picker.SelectedItem;
                     points.Text = "预计周五，前提是客户确认";
+                    await CheckQuestionLookup(desk, prefs, server);
+                    Must(points.Text == "预计周五，前提是客户确认" && picker.SelectedItem == first, "Lookup replaced a draft or selection.");
                     sessions[0].Say(Fixture.English[1], now.AddSeconds(5), "next", "same");
                     await Until(() => picker.Items.Count == 2, "second question", server);
                     Must(picker.SelectedItem == first && points.Text == first.Points && first.Points.Contains("前提"), "New question overwrote active draft.");
@@ -115,6 +117,7 @@ namespace Huiyi
                     Must(Json.Str(server.LastReply, "question") == Fixture.English[0] && Json.Str(server.LastReply, "points") == first.Points,
                         "Sent a different question or its draft.");
                     string request = Json.Encode(server.LastReply);
+                    Must(!request.Contains("仅供本地检索") && !request.Contains("local-only-42"), "Local materials sent with reply.");
                     Must(!request.Contains(Fixture.English[1]) && !request.Contains(input.Text) && !request.Contains("第二题草稿"),
                         "Sent a private draft or unrelated question.");
                     picker.SelectedIndex = 0;

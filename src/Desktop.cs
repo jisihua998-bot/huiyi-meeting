@@ -133,6 +133,7 @@ namespace Huiyi
             };
             InitializeLive(enumerate ?? CoreAudio.Sources);
             InitializeReplies(readModifiers);
+            InitializeMaterials();
             Window.AddHandler(Button.ClickEvent, new RoutedEventHandler(delegate(object sender, RoutedEventArgs e) {
                 var button = e.OriginalSource as Button;
                 if (button == null) return;

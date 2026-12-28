@@ -24,7 +24,9 @@ try {
     foreach ($name in @('System.dll','System.Core.dll','System.Net.Http.dll','System.IO.Compression.dll','System.IO.Compression.FileSystem.dll','System.Windows.Forms.dll','System.Web.Extensions.dll','System.Security.dll','System.Xaml.dll','System.Xml.dll','WPF\WindowsBase.dll','WPF\PresentationCore.dll','WPF\PresentationFramework.dll')) {
         $common += '/reference:' + (Join-Path $framework $name)
     }
-    foreach ($file in @('Main.xaml','LiveSettings.xaml','Settings.xaml','Components.xaml','engine-components.json','Meeting.xaml','MeetingList.xaml','TermSheet.xaml','Theme.xaml','Mark.png')) {
+    $common += '/reference:' + (Join-Path $framework 'System.Xml.Linq.dll')
+    $common += & (Join-Path $source 'Materials\PdfLibraries.ps1') -Work $metadata -Cache (Join-Path $PSScriptRoot 'build\packages')
+    foreach ($file in @('Main.xaml','Materials.xaml','LiveSettings.xaml','Settings.xaml','Components.xaml','engine-components.json','Meeting.xaml','MeetingList.xaml','TermSheet.xaml','Theme.xaml','Mark.png')) {
         $common += '/resource:' + (Join-Path $source $file) + ',' + $file
     }
     $common += '/resource:' + (Join-Path $source 'cmudict\cmudict.dict.gz') + ',cmudict.dict.gz'
@@ -50,6 +52,6 @@ try {
     }
     Get-Item -LiteralPath $output | Select-Object FullName,Length
 } finally {
-    foreach ($file in @($generated, $manifest)) { if ([IO.File]::Exists($file)) { [IO.File]::Delete($file) } }
+    foreach ($file in [IO.Directory]::GetFiles($metadata)) { [IO.File]::Delete($file) }
     [IO.Directory]::Delete($metadata)
 }

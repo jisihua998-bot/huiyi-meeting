@@ -58,6 +58,7 @@ namespace Huiyi
         public const string DeepSeekModel = "deepseek-flash";
         private readonly string path, servicesPath;
         internal string LivePath { get { return Path.ChangeExtension(path, "live.json"); } }
+        internal string MaterialsRoot { get { return Path.Combine(Path.GetDirectoryName(path), "项目资料"); } }
         private ApiProfile openAI = new ApiProfile(Provider.OpenAI), deepSeek = new ApiProfile(Provider.DeepSeek);
         public Provider Selected { get; private set; }
         public bool LocalLiveSpeech { get; private set; }
