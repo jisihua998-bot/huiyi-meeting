@@ -37,6 +37,7 @@ namespace Huiyi
         }
         private void ProjectLabel(string name)
         {
+            CheckAdviceProject();
             var title = Get<TextBlock>("ProjectTitle");
             title.Text = String.IsNullOrEmpty(name) ? "" : "项目  ·  " + name;
             title.ToolTip = title.Text;

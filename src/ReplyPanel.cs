@@ -42,7 +42,19 @@ namespace Huiyi
             };
             var context = Get<CheckBox>("WithHistory");
             context.Click += delegate {
-                if (selectedReply != null) selectedReply.WithContext = context.IsChecked == true;
+                if (selectedReply == null) return;
+                var item = selectedReply;
+                item.WithContext = context.IsChecked == true;
+                var state = item.Advice;
+                if (state.Plan != null)
+                {
+                    state.Plan.WithContext = item.WithContext;
+                    state.Plan.Earlier = item.WithContext ? MeetingReplies.Context(rows, item.Question).ToArray() : new string[0];
+                    state.Preview = true;
+                    state.Reply = null;
+                    state.Notice = "";
+                    RefreshAdvice();
+                }
             };
             Get<Button>("ShowHistory").Click += delegate {
                 readingHistory = !readingHistory;
@@ -73,9 +85,10 @@ namespace Huiyi
             Get<Button>("ShortenReply").Click += delegate { SubmitReply(ReplyMode.Shorten); };
             Get<Button>("SoftenReply").Click += delegate { SubmitReply(ReplyMode.Soften); };
             Get<Button>("UndoReply").Click += delegate {
-                if (selectedReply == null || selectedReply.Previous.Length == 0) return;
+                if (selectedReply == null || (selectedReply.Previous.Length == 0 && !selectedReply.RestoreBlank)) return;
                 wording.Text = selectedReply.Previous;
                 selectedReply.Previous = "";
+                selectedReply.RestoreBlank = false;
                 UpdateReplyActions();
             };
             Get<Button>("CopyReply").Click += delegate {
@@ -85,6 +98,7 @@ namespace Huiyi
                 UpdateReplyActions();
             };
             rows.CollectionChanged += FollowQuestions;
+            InitializeAdvice();
             StartReplyRun();
         }
 
@@ -92,7 +106,13 @@ namespace Huiyi
         {
             // Retain per-caption drafts for reopening old subtitles, never reuse a previous
             // meeting's context. Only the current run populates the automatic queue.
-            foreach (var q in questions.ToArray()) if (q.Work != null) q.Work.Cancel();
+            StopAutomaticAdvice();
+            foreach (var q in questions.ToArray())
+            {
+                if (q.Work != null) q.Work.Cancel();
+                q.Advice.Cancel();
+                q.Advice = new SuggestionState();
+            }
             questions.Clear();
             SelectReply(null);
             DisplayReplies(false);
@@ -124,6 +144,7 @@ namespace Huiyi
                     ReplyDraft removed;
                     if (!drafts.TryGetValue(row, out removed)) continue;
                     if (removed.Work != null) removed.Work.Cancel();
+                    removed.Advice.Cancel();
                     bool selected = removed == selectedReply;
                     drafts.Remove(row);
                     questions.Remove(removed);
@@ -150,6 +171,7 @@ namespace Huiyi
                 int i = questions.Count;
                 while (i > 0 && questions[i - 1].Question.At > row.At) i--;
                 questions.Insert(i, item);
+                if (!manual) NewAdviceQuestion(item);
             }
             if (manual || selectedReply == null || (selectedReply.Answered && selectedReply.Work == null))
                 SelectReply(item);
@@ -190,6 +212,7 @@ namespace Huiyi
             RefreshCounter();
             UpdateHistory();
             UpdateReplyActions();
+            RefreshAdvice();
         }
 
         private void UpdateHistory()
@@ -201,7 +224,7 @@ namespace Huiyi
             var toggle = Get<CheckBox>("WithHistory");
             toggle.Content = any ? "带上前文（" + earlier.Count + "）" : "暂无可用前文";
             toggle.IsChecked = any && selectedReply.WithContext;
-            toggle.IsEnabled = any && selectedReply.Work == null;
+            toggle.IsEnabled = any && selectedReply.Work == null && selectedReply.Advice.Work == null;
             Get<Button>("ShowHistory").IsEnabled = any;
             Get<Button>("ShowHistory").Content = readingHistory ? "回到问题" : "查看前文";
             Get<StackPanel>("QuestionText").Visibility = Show(!readingHistory);
@@ -222,7 +245,8 @@ namespace Huiyi
             Get<Button>("ResolveQuestion").IsEnabled = !busy;
             Get<Button>("SoftenReply").IsEnabled = Get<Button>("ShortenReply").IsEnabled =
                 Get<Button>("CopyReply").IsEnabled = ready;
-            Get<Button>("UndoReply").IsEnabled = !busy && item.Previous.Length > 0;
+            Get<Button>("UndoReply").IsEnabled = !busy && (item.Previous.Length > 0 || item.RestoreBlank);
+            Get<Button>("AdoptAdvice").IsEnabled = !busy && item.Advice.Work == null;
             points.IsReadOnly = wording.IsReadOnly = busy;
             Get<TextBlock>("ReplyNotice").Text = item.Notice.Length == 0 ? "Ctrl + Enter" : item.Notice;
         }
@@ -257,6 +281,7 @@ namespace Huiyi
                     }), work.Token);
                 work.Token.ThrowIfCancellationRequested();
                 item.Previous = before;
+                item.RestoreBlank = false;
                 SetReplyText(item, result);
                 item.Notice = "已整理，可直接编辑";
                 if (selectedReply == item && wording.IsVisible)

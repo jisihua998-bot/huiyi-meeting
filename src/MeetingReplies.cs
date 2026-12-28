@@ -11,7 +11,8 @@ namespace Huiyi
     {
         internal readonly CaptionRow Question;
         internal string Points = "", English = "", Previous = "", Notice = "";
-        internal bool Answered, WithContext = true;
+        internal bool Answered, WithContext = true, RestoreBlank;
+        internal SuggestionState Advice = new SuggestionState();
         internal CancellationTokenSource Work;
         internal ReplyDraft(CaptionRow row) { Question = row; }
         public override string ToString()

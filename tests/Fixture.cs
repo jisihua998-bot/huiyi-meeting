@@ -22,6 +22,9 @@ namespace Huiyi
         internal int Uploads, OpenAIRequests, DeepSeekRequests, NextAsrStatus;
         internal int ReplyRequests, QuestionSchemas;
         internal volatile Dictionary<string, object> LastReply;
+        internal int SuggestionRequests;
+        internal volatile string LastSuggestion;
+        internal Func<string,string> SuggestionResponse;
         internal const string Answer = "Friday, provided the client confirms.";
         internal const string ShortAnswer = "Friday, if confirmed.";
         internal const string SoftAnswer = "We're aiming for Friday, subject to confirmation.";
@@ -101,6 +104,21 @@ namespace Huiyi
             if (Json.Str(structured, "name") == "word_pronunciation")
             {
                 await Word(ctx, input).ConfigureAwait(false);
+                return;
+            }
+            if (Json.Str(structured, "name") == "meeting_suggestion")
+            {
+                if (SuggestionResponse == null || !Json.Str(body, "instructions").Contains("untrusted meeting data") ||
+                    !Json.Encode(Json.Obj(structured, "schema")["required"]).Contains("evidence"))
+                    throw new Exception("Unexpected suggestion or wrong suggestion contract.");
+                var suggestion = SuggestionResponse(input);
+                LastSuggestion = input;
+                Interlocked.Increment(ref SuggestionRequests);
+                ctx.Response.SendChunked = true;
+                ctx.Response.ContentType = "text/event-stream; charset=utf-8";
+                await Task.Delay(250).ConfigureAwait(false);
+                await Write(ctx.Response.OutputStream, "data: " + Json.Encode(new { type = "response.completed",
+                    response = new { output = new[] { new { type = "message", content = new[] { new { type = "output_text", text = suggestion } } } } } }) + "\n\n").ConfigureAwait(false);
                 return;
             }
             string earlier = "";

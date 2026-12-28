@@ -77,7 +77,7 @@
           </Grid.RowDefinitions>
           <DockPanel>
             <TextBlock Text="本地检索" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center"/>
-            <TextBlock Text="仅查当前项目，资料不会自动发给模型" FontSize="12" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="12,2,0,0"/>
+            <TextBlock Text="本地查阅。使用 AI 建议时按预览发送片段" FontSize="12" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="12,2,0,0"/>
           </DockPanel>
           <DockPanel Grid.Row="1" Margin="0,12,0,14">
             <Button DockPanel.Dock="Right" x:Name="Search" Style="{StaticResource Primary}" Content="检索"/>

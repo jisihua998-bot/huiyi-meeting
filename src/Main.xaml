@@ -96,15 +96,16 @@
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="11*"/><RowDefinition Height="10*"/></Grid.RowDefinitions>
           <DockPanel>
             <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-              <Button x:Name="ShowQuestions" Content="待答 0" Style="{StaticResource TextAction}" ToolTip="查看问题列表和回答草稿"/>
-              <Button x:Name="ShowReview" Content="回看" Style="{StaticResource TextAction}" Margin="4,0,0,0" ToolTip="回看双方发言"/>
+              <Button x:Name="AutoAdvice" Content="自动建议" Style="{StaticResource TextAction}" FontSize="12" Padding="4,3" ToolTip="听译期间可开启，仅对本轮新提问自动请求建议"/>
+              <Button x:Name="ShowQuestions" Content="待答 0" Style="{StaticResource TextAction}" Padding="4,3" ToolTip="查看问题列表和回答草稿"/>
+              <Button x:Name="ShowReview" Content="回看" Style="{StaticResource TextAction}" Padding="4,3" ToolTip="回看双方发言"/>
             </StackPanel>
             <TextBlock Text="会议应答" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center"/>
           </DockPanel>
           <Grid x:Name="ReplyPanel" Grid.Row="1" Grid.RowSpan="2" Margin="0,12,0,0" Visibility="Collapsed">
             <StackPanel x:Name="NoQuestion" VerticalAlignment="Center" Margin="12">
               <TextBlock Text="等待提问" HorizontalAlignment="Center" FontSize="18" FontWeight="SemiBold"/>
-              <TextBlock Text="听到提问后，问题会列在这里。也可以点任意一条字幕旁的「应答」，再写下你想说的要点。" TextAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,10,0,0"/>
+              <TextBlock Text="听到提问后，可以写下要点，或点「AI 建议」查看项目依据和推荐答复。也可以点字幕旁的「应答」选题。" TextAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,10,0,0"/>
             </StackPanel>
             <ScrollViewer x:Name="ReplyScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed">
               <StackPanel Margin="0,0,3,0">
@@ -127,7 +128,71 @@
                   <CheckBox x:Name="WithHistory" Content="带上前文" FontSize="13" Foreground="{StaticResource Muted}" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
                   <Button x:Name="ShowHistory" Content="查看前文" Style="{StaticResource TextAction}" Margin="4,0,0,0"/>
                   <Button x:Name="FindMaterials" Content="查资料" FontWeight="SemiBold" Style="{StaticResource TextAction}" ToolTip="用这条问题的中英文在当前项目检索，不发送给模型"/>
+                  <Button x:Name="AdviceTab" Content="AI 建议" Background="#E2F0E9" Foreground="#105E4A" BorderBrush="#C2DECF" FontSize="13" FontWeight="SemiBold" Padding="8,3" MinHeight="25" Margin="4,0,0,0" ToolTip="在建议与手写回答之间切换，保留本题草稿"/>
                 </WrapPanel>
+                <StackPanel x:Name="AdvicePanel" Visibility="Collapsed">
+                  <DockPanel Margin="0,2,0,7">
+                    <Button x:Name="AdviceGenerate" DockPanel.Dock="Right" Content="生成建议" Padding="10,5" FontSize="13" Style="{StaticResource Primary}"/>
+                    <Button x:Name="AdvicePreview" DockPanel.Dock="Right" Content="发送预览" Style="{StaticResource TextAction}" Margin="0,0,4,0"/>
+                    <TextBlock x:Name="AdviceScope" Style="{StaticResource Label}" FontWeight="Normal" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                  </DockPanel>
+                  <TextBlock x:Name="AdviceNotice" Foreground="#815121" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                  <StackPanel x:Name="AdviceInputs">
+                    <Border Background="#F4F7F3" BorderBrush="{StaticResource Rule}" BorderThickness="1" CornerRadius="8" Padding="10">
+                      <StackPanel>
+                        <TextBlock x:Name="AdviceSending" TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource Muted}"/>
+                        <Expander Header="本题和前文" FontSize="13" Margin="0,7,0,0">
+                          <TextBlock x:Name="AdviceDialogue" Margin="3,6,0,2" TextWrapping="Wrap"/>
+                        </Expander>
+                        <ItemsControl x:Name="AdviceSources">
+                          <ItemsControl.ItemTemplate><DataTemplate>
+                            <DockPanel Margin="0,7,0,0">
+                              <CheckBox IsChecked="{Binding Included, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding Editable}" Margin="0,3,6,0" ToolTip="勾选后发送这段文字。项目答复边界始终带上。" AutomationProperties.Name="{Binding Heading}"/>
+                              <Expander FontSize="13" Foreground="{StaticResource Ink}">
+                                <Expander.Header><TextBlock Text="{Binding Heading}" TextWrapping="Wrap"/></Expander.Header>
+                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,5,0,2"/>
+                              </Expander>
+                            </DockPanel>
+                          </DataTemplate></ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </Border>
+                  </StackPanel>
+                  <StackPanel x:Name="AdviceAnswer">
+                    <DockPanel Margin="0,1,0,6">
+                      <Border Background="#E9F1F8" CornerRadius="4" Padding="6,3" VerticalAlignment="Top" Margin="0,0,8,0">
+                        <TextBlock x:Name="AdviceStatus" FontSize="12" FontWeight="SemiBold" Foreground="#284961"/>
+                      </Border>
+                      <TextBlock x:Name="AdviceIntent" TextWrapping="Wrap" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <Border Background="#ECF4EE" BorderBrush="#D7E6DD" BorderThickness="1" CornerRadius="9" Padding="12,10">
+                      <StackPanel>
+                        <TextBlock x:Name="AdviceEnglish" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="#174B3D" FontSize="20"/>
+                        <TextBlock x:Name="AdviceChinese" TextWrapping="Wrap" Margin="0,7,0,0" FontSize="15"/>
+                      </StackPanel>
+                    </Border>
+                    <WrapPanel Margin="0,6,0,5">
+                      <Button x:Name="AdoptAdvice" Content="采用英文" Padding="10,4" FontSize="13" ToolTip="带入英文编辑框，保留回答要点，可还原"/>
+                      <Button x:Name="CopyAdvice" Content="复制英文" Margin="5,0,0,0" Style="{StaticResource TextAction}"/>
+                    </WrapPanel>
+                    <TextBlock x:Name="AdviceCaution" TextWrapping="Wrap" Foreground="#815121" FontSize="13" Margin="0,0,0,6"/>
+                    <TextBlock x:Name="EvidenceTitle" Style="{StaticResource Label}" Margin="0,0,0,4"/>
+                    <ItemsControl x:Name="AdviceCitations">
+                      <ItemsControl.ItemTemplate><DataTemplate>
+                        <Border BorderBrush="{StaticResource Rule}" BorderThickness="0,1,0,0" Padding="0,6,0,5">
+                          <StackPanel>
+                            <Expander FontSize="13" Foreground="{StaticResource Teal}">
+                              <Expander.Header><TextBlock Text="{Binding Heading}" TextWrapping="Wrap"/></Expander.Header>
+                              <TextBlock Text="{Binding Original}" Margin="2,6,0,0" TextWrapping="Wrap" Foreground="{StaticResource Ink}"/>
+                            </Expander>
+                            <TextBlock Text="{Binding Quote}" FontSize="13" Margin="2,4,0,0" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </StackPanel>
+                <StackPanel x:Name="ManualReply">
                 <TextBlock Text="我的回答要点" Style="{StaticResource Label}"/>
                 <Grid Margin="0,5,0,0">
                   <TextBox x:Name="ReplyPoints" Height="58" FontSize="16" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="我的回答要点"/>
@@ -148,6 +213,7 @@
                   <Button x:Name="SoftenReply" Content="更委婉" Padding="9,4" FontSize="13" Margin="6,0,0,0" ToolTip="调整当前英文的语气，不改变承诺"/>
                   <Button x:Name="UndoReply" Content="还原" Style="{StaticResource TextAction}" Margin="4,0,0,0" ToolTip="还原上一次整理或改写前的英文"/>
                 </WrapPanel>
+                </StackPanel>
               </StackPanel>
             </ScrollViewer>
           </Grid>

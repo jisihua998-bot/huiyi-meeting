@@ -56,6 +56,7 @@ namespace Huiyi
             {
                 if (stopRequested) return;
                 stopRequested = true;
+                StopAutomaticAdvice();
                 listen.IsEnabled = false;
                 SetListeningState("正在结束…", "正在结束听译", "正在接收最后一句的转写结果。");
                 StopChannels(false);
@@ -108,6 +109,7 @@ namespace Huiyi
                 if (shared != null) shared.Dispose();
                 active.Clear();
                 busyListening = false;
+                StopAutomaticAdvice();
                 if (!closed)
                 {
                     Get<Button>("MeetingConfig").IsEnabled = true;
