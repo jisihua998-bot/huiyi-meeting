@@ -15,7 +15,7 @@
     </Border>
     <Border Grid.Row="1" Style="{StaticResource Card}" Margin="14,12,14,7" Padding="13">
       <Grid>
-        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <Grid.ColumnDefinitions><ColumnDefinition Width="1*"/><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
         <StackPanel Margin="0,0,10,0">
           <TextBlock Text="会议名称" Style="{StaticResource Label}" Margin="0,0,0,4"/>
@@ -30,6 +30,11 @@
           <ComboBox x:Name="MicrophoneInput" Height="32" AutomationProperties.Name="录音的麦克风"/>
         </StackPanel>
         <Button x:Name="Record" Grid.Column="3" Content="开始录音" Style="{StaticResource Primary}" VerticalAlignment="Bottom" MinWidth="92"/>
+        <DockPanel Grid.Row="2" Grid.ColumnSpan="4" Margin="0,6,0,0">
+          <Button x:Name="LinkProject" Content="关联资料…" Style="{StaticResource TextAction}" FontWeight="SemiBold" ToolTip="为本场或下一场录音选择参考项目"/>
+          <Button x:Name="MeetingBank" Content="术语库" Style="{StaticResource TextAction}" FontWeight="SemiBold" Margin="2,0,12,0"/>
+          <TextBlock x:Name="ProjectLink" Style="{StaticResource Label}" FontWeight="Normal" TextTrimming="CharacterEllipsis"/>
+        </DockPanel>
         <Button x:Name="ImportAudio" Grid.Row="1" Content="导入手机录音…" HorizontalAlignment="Left" Margin="0,8,0,0"/>
         <CheckBox x:Name="Personal" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Content="双轨录音时，麦克风只录我" IsChecked="False" Margin="0,10,0,0"/>
         <StackPanel Orientation="Horizontal" Grid.Row="1" Grid.Column="3" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,7,0,0">
@@ -122,6 +127,21 @@
                   <StackPanel>
                     <TextBlock Text="{Binding Heading}" FontSize="12" FontWeight="SemiBold" Foreground="#42665B" TextWrapping="Wrap"/>
                     <TextBlock Text="{Binding Text}" Margin="0,3,0,0" FontSize="15" TextWrapping="Wrap"/>
+                    <ItemsControl ItemsSource="{Binding Documents}">
+                      <ItemsControl.ItemTemplate><DataTemplate>
+                        <Border Background="#F0F6F1" Padding="10,7" CornerRadius="7" Margin="0,8,0,0">
+                          <StackPanel>
+                            <Expander FontSize="13" Foreground="{StaticResource Teal}">
+                              <Expander.Header><TextBlock Text="{Binding Heading}" TextWrapping="Wrap" FontWeight="SemiBold"/></Expander.Header>
+                              <TextBlock Text="{Binding Excerpt}" Margin="0,6,0,2" TextWrapping="Wrap"/>
+                            </Expander>
+                            <TextBlock Text="{Binding Note}" Margin="0,4,0,3" TextWrapping="Wrap"/>
+                            <TextBlock FontSize="13" TextWrapping="Wrap" Foreground="{StaticResource Muted}"><Run Text="文件原文　"/><Run Text="{Binding Quoted, Mode=OneWay}"/></TextBlock>
+                            <TextBlock FontSize="13" TextWrapping="Wrap" Foreground="{StaticResource Muted}"><Run Text="会议原话　"/><Run Text="{Binding Spoken, Mode=OneWay}"/></TextBlock>
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
                   </StackPanel>
                 </Border>
               </DataTemplate>

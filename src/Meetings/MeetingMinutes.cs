@@ -24,6 +24,9 @@ namespace Huiyi
 
         public int TranscriptRevision { get; set; }
         public bool FromReviewedDraft { get; set; }
+        public int SkippedNotes { get; set; }
+        public string ProjectName { get; set; }
+        public string KnowledgeStamp { get; set; }
 
         public List<MinuteItem> Items { get; set; }
 
@@ -49,6 +52,11 @@ namespace Huiyi
 
         internal void Save(MeetingArchive archive)
         {
+            if (archive.Knowledge!=null)
+            {
+                archive.Knowledge.Check();
+                if ((KnowledgeStamp ?? "")!=archive.Knowledge.Stamp) throw new MeetingError("资料版本已变更，请重新生成纪要。");
+            }
             if (!FromReviewedDraft || archive.Transcript == null || archive.Transcript.Proof == null
                 || archive.Transcript.Revision != TranscriptRevision || archive.Transcript.Proof.Glossary != archive.ReadGlossary())
                 throw new MeetingError("校对稿版本已变化，请使用当前校对稿重新生成纪要。");
@@ -97,6 +105,8 @@ namespace Huiyi
             if (DateTimeOffset.TryParse(manifest.Started, out started))
                 output.Append(manifest.Tracks.Any(t => t.Id == "file") ? "导入时间  " : "录音时间  ").Append(started.ToString("yyyy-MM-dd HH:mm")).Append("　　");
             output.Append("录音时长  ").AppendLine(MeetingFiles.Time(manifest.DurationMs));
+            if (!String.IsNullOrWhiteSpace(ProjectName)) output.Append("关联项目  ").AppendLine(ProjectName);
+            if (SkippedNotes>0) output.Append("有 ").Append(SkippedNotes).AppendLine(" 条文件引用未通过核对，已略过。");
             var parts = manifest.Tracks.SelectMany(track => archive.Parts(track.Id)).ToList();
             output.Append("文中时间段从录音开头起算，对应各事项引用的转写片段。");
             if (parts.Count == 1)
@@ -116,6 +126,8 @@ namespace Huiyi
                         output.Append("**").Append(item.Label).Append("**　")
                             .AppendLine(TimeRanges(item.Sources.Select(id => byId[id]))).AppendLine();
                         output.AppendLine(Describe(item)).AppendLine();
+                        if (item.Documents!=null)
+                            foreach (var note in item.Documents) note.Publish(archive,byId[note.Turn],output,audioRoot);
                     }
                 }
             }
@@ -169,6 +181,8 @@ namespace Huiyi
             {
                 var ids = new HashSet<string>(archive.Transcript.Turns.Select(t => t.Id));
                 if (result.Items.Any(i => i.Sources.Any(id => !ids.Contains(id)))) return null;
+                foreach (var item in result.Items.Where(i=>i.Documents!=null))
+                    item.Documents.RemoveAll(n=>n==null || n.Document==null || !item.Sources.Contains(n.Turn));
             }
             return result;
         }

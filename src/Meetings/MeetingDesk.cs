@@ -15,7 +15,7 @@ using Microsoft.Win32;
 
 namespace Huiyi
 {
-    internal sealed class MeetingDesk
+    internal sealed partial class MeetingDesk
     {
         internal readonly Window Window;
 
@@ -197,6 +197,9 @@ namespace Huiyi
             settings.Changed += SettingsChanged;
             Get<Button>("Record").Click += RecordClick;
             Get<Button>("MeetingList").Click += delegate { Try(ManageMeetings); };
+            Get<Button>("LinkProject").Click += delegate { Try(PickProject); };
+            Get<Button>("MeetingBank").Click += delegate { Try(ManageBank); };
+            RefreshLink();
             Get<Button>("ImportAudio").Click += async delegate {
                 var select = new OpenFileDialog { Title = "选择手机或电脑上的会议录音",
                     Filter = "常见录音|*.m4a;*.mp3;*.wav;*.aac;*.amr;*.3gp;*.mp4;*.ogg;*.opus;*.flac;*.caf;*.webm;*.wma|所有文件|*.*" };
@@ -427,7 +430,7 @@ namespace Huiyi
             }
         }
 
-        private void SwitchArchive(MeetingArchive next)
+        private void SwitchArchive(MeetingArchive next,bool isNew=false)
         {
             player.Stop();
             if (archive != null)
@@ -435,6 +438,22 @@ namespace Huiyi
                 archive.Dispose();
             }
             archive = next;
+            if (next!=null)
+            {
+                next.Knowledge=new MeetingKnowledge(next,settings);
+                if (isNew && nextProject.Length>0)
+                {
+                    string id=nextProject;
+                    nextName=nextProject="";
+                    try { next.Knowledge.Bind(id); }
+                    catch (Exception)
+                    {
+                        // Never block recording or fall back to a different project if the selected one disappeared.
+                        next.Knowledge.Problem="本场预选项目无法关联，请在处理录音前重新选择资料。";
+                    }
+                }
+            }
+            RefreshLink();
             DisplayArchive();
         }
 
@@ -470,7 +489,7 @@ namespace Huiyi
             await RunWork(async token => {
                 var added = await MeetingImport.RunAsync(MeetingLibraries.ForWriting(library), title, path, worker,
                     (msg, progress) => ReportWork(token, () => { SetStatus(msg); Get<ProgressBar>("Progress").Value = progress; }), token);
-                SwitchArchive(added);
+                SwitchArchive(added,true);
                 RefreshHistory();
                 imported = true;
                 SetStatus("录音已导入，可回听和转写。");
@@ -545,7 +564,7 @@ namespace Huiyi
                     {
                         title = "会议 " + DateTime.Now.ToString("yyyy-MM-dd HH:mm");
                     }
-                    SwitchArchive(MeetingArchive.Create(MeetingLibraries.ForWriting(library), title, inputs.Select((RecordingTrack input) => input.Track)));
+                    SwitchArchive(MeetingArchive.Create(MeetingLibraries.ForWriting(library), title, inputs.Select((RecordingTrack input) => input.Track)),true);
                     MeetingRecorder current = (recording = new MeetingRecorder(archive, inputs, delegate(string text)
                     {
                         Report(delegate
@@ -613,6 +632,8 @@ namespace Huiyi
                 token.ThrowIfCancellationRequested();
                 archive.ReplaceTranscript(result);
                 ShowTranscript(null);
+                if (useCloud && archive.Knowledge.Linked)
+                    await ProofStage(profile,token,true);
                 IEnumerable<string> stopped = from track in archive.Manifest.Tracks
                     where !string.IsNullOrWhiteSpace(track.Error)
                     select track.Label;
@@ -630,7 +651,8 @@ namespace Huiyi
                 var pending = meetingTranscript.PendingTerms().ToLookup(f => f.Id, f => f.Heard);
                 var proof = meetingTranscript.Proof;
                 stage = proof == null ? "已有逐字稿 · 待校对专业用词" :
-                    (proof.ManualOnly ? "" : proof.Provider + " 已校对 " + proof.Findings.Count(f => f.Applied && !f.Manual) + " 处 · ")
+                    (proof.ManualOnly ? "" : proof.Provider + " 已校对 " + proof.Findings.Count(f => f.Applied && !f.Manual && !f.FromBank) + " 处 · ")
+                    + (proof.Findings.Any(f=>f.FromBank) ? "沿用术语 " + proof.Findings.Count(f=>f.FromBank) + " 处 · " : "")
                     + (proof.Findings.Any(f=>f.Manual) ? "人工指定 " + proof.Findings.Count(f=>f.Manual) + " 处 · " : "")
                     + pending.Sum(g => g.Count()) + " 处待回听";
                 Dictionary<string, string> speakers = meetingTranscript.Speakers.ToDictionary((MeetingSpeaker speaker) => speaker.Id, (MeetingSpeaker speaker) => speaker.Label);
@@ -671,6 +693,7 @@ namespace Huiyi
         private void EditTerms()
         {
             if (Busy || closing || archive == null) return;
+            archive.Knowledge.Refresh();
             if (archive.Transcript == null)
             {
                 TermSheet.OpenReferences(archive);
@@ -791,6 +814,10 @@ namespace Huiyi
                 + " · " + meetingMinutes.Model + " · " + minuteItems.Items.Count + " 条";
             if (!String.IsNullOrWhiteSpace(meetingMinutes.Title))
                 textBlock.Text = meetingMinutes.Title + "　" + textBlock.Text + Environment.NewLine + meetingMinutes.Overview;
+            if (!String.IsNullOrEmpty(meetingMinutes.ProjectName)) textBlock.Text+="　资料项目 "+meetingMinutes.ProjectName;
+            if (meetingMinutes.SkippedNotes>0) textBlock.Text+="　已略过 "+meetingMinutes.SkippedNotes+" 条未通过核对的资料引用";
+            if (archive.Knowledge!=null && (meetingMinutes.KnowledgeStamp ?? "")!=archive.Knowledge.Stamp)
+                textBlock.Text+="　资料或用词已变化，下方为上次生成的版本";
         }
 
         private void SelectEvidence()
@@ -881,7 +908,9 @@ namespace Huiyi
             {
                 try
                 {
+                    if (archive!=null) archive.Knowledge.Refresh();
                     await run(current.Token);
+                    if (archive!=null && archive.Knowledge.IndexWarning!="") SetStatus(archive.Knowledge.IndexWarning);
                 }
                 catch (OperationCanceledException)
                 {
@@ -896,6 +925,7 @@ namespace Huiyi
             {
                 work = null;
                 current.Dispose();
+                RefreshLink();
                 UpdateControls();
                 FinishClose();
             }
@@ -962,6 +992,7 @@ namespace Huiyi
             Get<CheckBox>("Personal").IsEnabled = flag && flag4 && flag5;
             Get<Button>("OpenMeeting").IsEnabled = flag && history.SelectedItem != null;
             Get<Button>("MeetingList").IsEnabled = flag;
+            Get<Button>("LinkProject").IsEnabled = Get<Button>("MeetingBank").IsEnabled = flag;
             Get<Button>("Transcribe").IsEnabled = flag && flag2;
             Get<Button>("Transcribe").Content = flag3 ? "重新转写" : "生成逐字稿";
             Get<Button>("Transcribe").ToolTip = "重新转写会备份原有逐字稿和纪要。";

@@ -105,7 +105,7 @@ namespace Huiyi
                     context.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent, context));
                     w.UpdateLayout();
                     var boxes = Descendants<CheckBox>((ItemsControl)w.FindName("AdviceSources")).ToList();
-                    Must(boxes.Count == 3 && !boxes[0].IsEnabled, "Expected limits, background and relevant document.");
+                    Must(boxes.Count == 4 && !boxes[0].IsEnabled && first.Advice.Plan.Sources.Any(x=>x.Kind=="terminology" && x.Text.Contains("deadline")), "Expected limits, vocabulary, background and relevant document.");
                     boxes.Single(x => ((SuggestionSource)x.DataContext).Kind == "background").IsChecked = false;
                     await Task.Delay(60);
                     Snap(w, Path.Combine(dir, "preview.png"));

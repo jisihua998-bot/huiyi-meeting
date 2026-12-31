@@ -86,7 +86,7 @@ namespace Huiyi
 
         private void Hint()
         {
-            Get<TextBlock>("Hint").Text="用 "+settings.Selected+" 提取人名、机构、专有名词和缩写。仅发送本场文字及上版对应段落，可能产生 API 费用。";
+            Get<TextBlock>("Hint").Text=settings.Selected+" 提取会使用原稿、上版对应段落、匹配词及关联资料片段。改法默认记入术语库，可选仅改本场。";
         }
 
         private void Observe(TermRow row)
@@ -152,7 +152,7 @@ namespace Huiyi
         {
             try
             {
-                int total=table.Apply();
+                int total=table.Apply(Get<CheckBox>("OnlyHere").IsChecked==true);
                 Get<Button>("Update").IsEnabled=false;
                 Message(total==0 ? "没有需要更新的位置。请检查右栏和原句勾选。" :
                     "已更新 "+total+" 处并保存校对稿。原稿保留，已有纪要需要手动重新生成。");

@@ -17,6 +17,7 @@
           <TextBlock Text="会译" FontSize="25" FontWeight="SemiBold" Foreground="#FFFFFF" Margin="11,0,0,1" VerticalAlignment="Center"/>
         </StackPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button x:Name="TermBank" Content="术语库" Background="#244D44" BorderBrush="#517168" Foreground="#E1EFE6" FontSize="13" Margin="0,0,8,0" ToolTip="查看通用词、项目词和会议提及记录"/>
           <Button x:Name="Materials" Content="会议资料" Background="#E4EFE5" BorderBrush="#E4EFE5" Foreground="#174A3D" FontSize="13" Margin="0,0,8,0" ToolTip="管理项目背景和文件，在本地检索原文"/>
           <Button x:Name="Meetings" Content="会议记录" Background="#E4EFE5" BorderBrush="#E4EFE5" Foreground="#174A3D" FontSize="13" Margin="0,0,8,0"/>
           <Button x:Name="Pin" Content="窗口置顶" Background="#244D44" BorderBrush="#517168" Foreground="#E1EFE6" FontSize="13" Margin="0,0,8,0" ToolTip="将会译保持在其他窗口上方"/>

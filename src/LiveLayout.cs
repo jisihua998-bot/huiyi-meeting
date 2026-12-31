@@ -100,9 +100,10 @@ namespace Huiyi
             int mask = capacity == 3 ? wideMask : capacity == 2 ? mediumMask : (1 << compactIndex);
             bool small = Window.ActualWidth < 625;
             Get<Button>("Materials").Content = small ? "资料" : "会议资料";
+            Get<Button>("TermBank").Content = small ? "词库" : "术语库";
             Get<Button>("Meetings").Content = small ? "记录" : "会议记录";
             Get<TextBlock>("ProjectTitle").Visibility = Show(!small);
-            foreach (var name in new[] { "Materials", "Meetings", "Pin", "Settings" })
+            foreach (var name in new[] { "Materials", "Meetings", "Pin", "Settings", "TermBank" })
                 Get<Button>(name).Padding = new Thickness(small ? 7 : 13, 7, small ? 7 : 13, 7);
             string[] longNames = { "键盘翻译", "会议应答", "实时听译" };
             string[] shortNames = { "翻译", "应答", "听译" };

@@ -18,6 +18,7 @@ namespace Huiyi
         private readonly Dictionary<string, List<MeetingAudioPart>> trackParts = new Dictionary<string, List<MeetingAudioPart>>();
 
         internal MeetingTranscript Transcript { get; private set; }
+        internal MeetingKnowledge Knowledge;
         internal const string RawDraft = "01-原始逐字稿.txt", ReviewedDraft = "02-校对逐字稿.txt", ProofNotes = "术语校对记录.txt";
         internal string Drafts { get { return Path.Combine(Folder, "稿件"); } }
         internal string GlossaryFile { get { return Path.Combine(Folder, "术语参考.txt"); } }
@@ -239,6 +240,7 @@ namespace Huiyi
             MeetingFiles.WriteText(Path.Combine(Folder, "transcript.json"), MeetingFiles.Encode(transcript));
             Transcript = transcript;
             SyncDrafts();
+            if (Knowledge != null) Knowledge.Remember();
         }
 
         internal void SaveRawDraft()
@@ -318,6 +320,7 @@ namespace Huiyi
                 foreach (var name in new[] { "transcript.json", "逐字稿.txt", "minutes-DeepSeek.json", "minutes-GPT.json", "会议纪要-DeepSeek.md", "会议纪要-GPT.md" })
                     if (File.Exists(Path.Combine(Folder, name))) File.Copy(Path.Combine(Folder, name), Path.Combine(snapshot, name));
             }
+            if (Knowledge != null) Knowledge.FirstPass(fresh);
             SaveTranscript(fresh);
         }
 

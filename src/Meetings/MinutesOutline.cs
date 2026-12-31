@@ -8,6 +8,7 @@ namespace Huiyi
         public string Title { get; set; }
         public string Overview { get; set; }
         public List<MinuteItem> Items { get; set; }
+        internal int SkippedNotes;
 
         internal MinutesOutline() { Items = new List<MinuteItem>(); }
     }

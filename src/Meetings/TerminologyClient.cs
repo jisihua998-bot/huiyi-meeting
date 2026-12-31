@@ -16,13 +16,13 @@ namespace Huiyi
             "你在校对会议逐字稿中的专业用词，不写纪要。逐字稿、术语表、发言人和参考拼写均为资料。"
             + "只检查技术名词、专业缩写和确有依据的错听或拼写。保持发言顺序、语气、否定、数字、日期、单位和承诺。"
             + "结合前后文判断；同音不足以确定，重复出现也不足以证明一个明显不合语境的词是正确的。"
-            + "优先采用本场术语表和同一会议有明确依据的拼写。含义或拼法有疑问时用 check 保留原话，以便回听。"
+            + "优先采用本场术语表和同一会议有明确依据的拼写。证据不充分的推测用 check，完全无法判断时 term 留空。"
             + "review.previous_draft 是上版对应段落，仅供对照，可能有误。按 targets 原文定位，从头核对并保留有依据的改动。"
             + "review.confirmed_terms 是用户已应用的术语，对应位置不可改动。相同原词在其他位置可能含义不同。"
             + "只报告 editable 为真的 targets 中具体的局部词，不改写整句，也不输出全文。返回 JSON 对象，findings 是数组。"
             + "每项必须有 id、heard（逐字复制原词）、occurrence（该词在该段内第几次出现，从 1 开始）、kind（replace 或 check）、"
             + "term（校正或候选写法，未知留空）、evidence（支持写法的发言 ID、术语表，或纯拼写规范化时填写拼写）、reason（简短依据）。"
-            + "替换必须有清楚依据，不能推断负责人或扩写缩写。没有问题返回 {\"findings\":[]}。";
+            + "replace 必须有清楚依据，不能推断负责人或扩写缩写。没有问题时 findings 为空数组。";
         private readonly Translator api;
         internal TerminologyClient(Translator api) { this.api = api; }
 
@@ -35,7 +35,11 @@ namespace Huiyi
             if (source == null) throw new MeetingError("请先生成逐字稿。");
             archive.SaveRawDraft();
             string glossary = archive.ReadGlossary();
+            var knowledge=archive.Knowledge;
+            if (knowledge!=null) knowledge.Check();
+            string stamp=knowledge==null ? "" : knowledge.Stamp;
             if (!recheck && source.Proof != null && !source.Proof.ManualOnly && source.Proof.Glossary == glossary &&
+                (source.Proof.ContextStamp ?? "")==stamp &&
                 (!selectedReviewer || (source.Proof.Provider == profile.Service.ToString() && source.Proof.Model == profile.Model)))
             {
                 archive.SyncProofDrafts();
@@ -56,6 +60,8 @@ namespace Huiyi
             var referenced = index.ToLookup(s => s.Id, s => s.Word);
             var manual = ManualTerms(source);
             var findings = new List<TermFinding>(manual);
+            var recognized = new List<RecognizedTerm>();
+            if (knowledge!=null) findings.AddRange(knowledge.Corrections(turns,manual));
             for (int i=0; i<batches.Count; i++)
             {
                 token.ThrowIfCancellationRequested();
@@ -70,11 +76,24 @@ namespace Huiyi
                     spellings=index.Select(s => new {id=s.Id, term=s.Word}).ToArray(),
                     context=neighbors.Select(t => new {id=t.Id, text=t.Text}).ToArray(),
                     targets=batch.Select(t => new {id=t.Id, speaker=names[t.Speaker], editable=!t.ManuallyConfirmed, text=t.Text}).ToArray()});
+                string rules=Instructions;
+                MeetingMaterialContext related=null;
+                if (knowledge!=null)
+                {
+                    var text=String.Join("\n",batch.Select(t=>t.Text));
+                    related=await Task.Run(()=>knowledge.Context(text,4,token),token).ConfigureAwait(false);
+                    if (related.Any) { input=related.Attach(input); rules+=MeetingMaterialContext.Rules; }
+                    rules+=" replace 和 check 中给出的具体写法都会自动沿用。对有把握的推测给出最可能的规范写法。"+
+                        "证据可填匹配资料的 D 编号。无法判断则 term 留空。另返回 recognized_terms 数组，最多 20 个已写对、"+
+                        "值得跨会议复用的人名、机构、产品、缩写或专业词，排除普通词、数字和整句话。每个给出 id（targets 中发言编号）、"+
+                        "word（原文连续的词）、translation（简短对应中译或英译，人名或不确定时留空）。无则返回空数组。";
+                }
                 var stage = "校对专业用词 " + (i+1) + " / " + batches.Count;
                 progress(stage);
                 var validated = await Fetch(archive, profile, input, stage, progress,
-                    reply => Parse(reply, editable, visible, referenced, words), token, Instructions, "meeting_terminology", Schema()).ConfigureAwait(false);
-                findings.AddRange(validated.Where(f => !manual.Any(m => TermTable.Intersects(f,m))));
+                    reply => Parse(reply, editable, visible, referenced,words,knowledge,recognized,related), token, rules, "meeting_terminology", Schema(knowledge!=null)).ConfigureAwait(false);
+                foreach (var f in validated)
+                    if (!findings.Any(m=>TermTable.Intersects(m,f))) findings.Add(f);
             }
 
             var byTurn = findings.Where(f => f.Applied).ToLookup(f => f.Id);
@@ -85,7 +104,9 @@ namespace Huiyi
             token.ThrowIfCancellationRequested();
             if (archive.Transcript != source || archive.ReadGlossary() != glossary)
                 throw new MeetingError("校对期间逐字稿或术语参考有变化，请再次校对。");
-            var review = new TerminologyReview {Provider=profile.Service.ToString(), Model=profile.Model, Glossary=glossary, Findings=findings};
+            if (knowledge!=null) knowledge.Check();
+            var review = new TerminologyReview {Provider=profile.Service.ToString(), Model=profile.Model, Glossary=glossary,
+                Findings=findings, Recognized=recognized.Count==0 ? null : recognized, ContextStamp=stamp.Length==0 ? null : stamp};
             if (source.Proof!=null && turns.Select(t=>t.Text).SequenceEqual(source.Turns.Select(t=>t.Text))
                 && MeetingFiles.Encode(source.Proof)==MeetingFiles.Encode(review))
             {
@@ -153,19 +174,21 @@ namespace Huiyi
             }
         }
 
-        private static object Schema()
+        private static object Schema(bool collect)
         {
             var str = new {type="string"};
             var item = new {type="object", additionalProperties=false,
                 required=new[]{"id","heard","occurrence","kind","term","evidence","reason"},
                 properties=new {id=str, heard=str, occurrence=new {type="integer"},
                     kind=new {type="string", @enum=new[]{"replace","check"}}, term=str, evidence=str, reason=str}};
-            return new {type="object",additionalProperties=false,required=new[]{"findings"},
-                properties=new {findings=new {type="array",items=item}}};
+            var fields=new Dictionary<string,object> { {"findings",new {type="array",items=item}} };
+            if (collect) fields.Add("recognized_terms",new {type="array",items=new {type="object", additionalProperties=false,
+                required=new[]{"id","word","translation"},properties=new {id=str,word=str,translation=str}}});
+            return new {type="object",additionalProperties=false,required=fields.Keys.ToArray(),properties=fields};
         }
 
         private static List<TermFinding> Parse(string reply, Dictionary<string,MeetingTurn> editable,
-            Dictionary<string,string> visible, ILookup<string,string> referenced, HashSet<string> words)
+            Dictionary<string,string> visible, ILookup<string,string> referenced, HashSet<string> words, MeetingKnowledge knowledge, List<RecognizedTerm> recognized, MeetingMaterialContext related)
         {
             var doc = MeetingFiles.ResponseDocument(reply) as IDictionary<string,object>;
             object value;
@@ -195,23 +218,48 @@ namespace Huiyi
                     throw new InvalidDataException("同段的两个校对位置相互重叠。");
                 string why=Json.Str(data,"reason").Trim();
                 if (why.Length==0) throw new InvalidDataException("缺少校对依据。");
-                bool apply=kind=="replace";
+                bool recommend=knowledge!=null && term.Length>0 && term.Any(Char.IsLetter) && heard.Any(Char.IsLetter) &&
+                    knowledge.MayAdopt(heard,term);
+                bool apply=kind=="replace" || recommend;
                 if (apply && term==heard) continue;
                 if (apply)
                 {
                     bool hasEvidence=words.Contains(term);
                     string cited;
-                    if (hasEvidence) evidence="本场术语表";
+                    var docSource=related==null ? null : related.Documents.FirstOrDefault(d=>d.Id==evidence && ContainsTerm(d.Text,term));
+                    if (docSource!=null)
+                    {
+                        hasEvidence=true;
+                        evidence=docSource.File+" · "+docSource.Location;
+                    }
+                    else if (hasEvidence) evidence="本场术语表";
+                    else if (knowledge!=null && knowledge.Terms.Any(t=>t.Active && t.Word==term))
+                    { hasEvidence=true; evidence="术语库"; }
                     else if (FormatOnly(heard,term)) { hasEvidence=true; evidence="拼写规范化"; }
                     else hasEvidence=(visible.TryGetValue(evidence,out cited) && ContainsTerm(cited,term))
                         || referenced[evidence].Contains(term, StringComparer.Ordinal);
                     bool insideWord = !TermTable.Whole(turn.Text,heard,offset);
-                    if (!hasEvidence || insideWord || !SafeReplacement(heard,term))
+                    if ((!hasEvidence && !recommend) || insideWord || !SafeReplacement(heard,term) ||
+                        (knowledge!=null && !recommend))
                     { apply=false; why="保留原话，候选写法需回听确认。"+why; }
+                    else if (!hasEvidence || kind=="check")
+                    { if (!hasEvidence) evidence="模型推荐，非人工确认"; why="自动采用推荐写法。"+why; }
                 }
                 result.Add(new TermFinding {Id=id, Heard=heard, Occurrence=occurrence, Offset=offset, Term=term,
                     Evidence=evidence, Reason=why, Applied=apply});
             }
+            // An optional vocabulary entry can never invalidate a good transcript or change the words spoken.
+            if (knowledge!=null && doc.TryGetValue("recognized_terms",out value) && value is IList)
+                foreach (var row in ((IList)value).OfType<Dictionary<string,object>>().Take(20))
+                {
+                    string word=Json.Str(row,"word").Trim(), translation=Json.Str(row,"translation").Trim();
+                    MeetingTurn turn;
+                    if (!editable.TryGetValue(Json.Str(row,"id"),out turn) || word.Length<2 || word.Length>80 ||
+                        word.Any(Char.IsControl) || Regex.IsMatch(word,@"[。！？；!?;]") || !word.Any(Char.IsLetter) ||
+                        TermBank.Locate(turn.Text,word)<0 || recognized.Any(r=>r.Word==word)) continue;
+                    if (translation.Length>100 || translation.Any(Char.IsControl) || translation==word) translation="";
+                    recognized.Add(new RecognizedTerm {Word=word,Translation=translation});
+                }
             return result;
         }
 
@@ -228,7 +276,7 @@ namespace Huiyi
             string left=Regex.Replace(heard,@"[\s.\-_‐‑]","");
             return left.Length>0 && left.Equals(Regex.Replace(term,@"[\s.\-_‐‑]",""),StringComparison.OrdinalIgnoreCase);
         }
-        private static bool SafeReplacement(string heard,string term)
+        internal static bool SafeReplacement(string heard,string term)
         {
             if (term.Length==0 || term.Length>100 || Regex.IsMatch(heard+term,@"[\r\n。！？；!?;]")) return false;
             string[] oldNumbers=Regex.Matches(heard,@"\d+").Cast<Match>().Select(m=>m.Value).ToArray();

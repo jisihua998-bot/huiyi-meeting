@@ -95,11 +95,11 @@ namespace Huiyi
             return keys;
         }
 
-        internal static MaterialResults Find(MaterialLibrary library, MaterialProject project, string question, CancellationToken cancel)
+        internal static MaterialResults Find(MaterialLibrary library, MaterialProject project, string question, CancellationToken cancel, Regex locations=null)
         {
             var result = new MaterialResults();
             var keys = Keywords(Normal(question), project.Terms);
-            if (keys.Count == 0) return result;
+            if (keys.Count == 0 && locations==null) return result;
             var background = new MaterialReader(cancel);
             background.Add("项目背景", project.Background);
             background.Add("答复边界", project.Limits);
@@ -108,7 +108,7 @@ namespace Huiyi
             foreach (var file in project.Files.Where(x => !x.Excluded))
             {
                 cancel.ThrowIfCancellationRequested();
-                try { Rank(result, keys, file.Name, library.Read(project, file), cancel); }
+                try { Rank(result, keys, file.Name, library.Read(project, file), cancel, locations); }
                 catch (OperationCanceledException) { throw; }
                 catch (Exception) { result.Errors.Add(file.Name); }
             }
@@ -116,7 +116,7 @@ namespace Huiyi
             return result;
         }
 
-        private static void Rank(MaterialResults result, Dictionary<string,int> keys, string source, List<Passage> parts, CancellationToken cancel)
+        private static void Rank(MaterialResults result, Dictionary<string,int> keys, string source, List<Passage> parts, CancellationToken cancel, Regex locations=null)
         {
             for (int i = 0; i < parts.Count; i++)
             {
@@ -130,6 +130,7 @@ namespace Huiyi
                     score += pair.Value;
                     if (pair.Value > highest) { highest = pair.Value; offset = position; length = pair.Key.Length; }
                 }
+                if (locations!=null && locations.IsMatch(parts[i].Location)) score+=1000;
                 if (score == 0) continue;
                 result.Matches++;
                 if (parts[i].Location == "中英术语") score = Math.Max(1, score / 5);

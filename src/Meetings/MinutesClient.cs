@@ -38,10 +38,15 @@ namespace Huiyi
             string title = archive.Manifest.Title;
             string cache = Path.Combine(archive.Folder, "纪要分段");
             string all = Original(title, transcript.Turns, names, pending);
+            var knowledge=archive.Knowledge;
+            if (knowledge!=null) knowledge.Check();
+            Func<IEnumerable<MeetingTurn>,int,MeetingMaterialContext> select=(turns,limit)=>knowledge==null ? null :
+                knowledge.Context(String.Join("\n",turns.Select(t=>t.Text)),limit,token);
             MinutesOutline draft;
             var chapterItems = new List<MinuteItem>();
             if (all.Length <= wholeLimit)
-                draft = await Request(cache, profile, MinutesPrompts.Whole, all, byId.Keys, "全场纪要", progress, token).ConfigureAwait(false);
+                draft = await Request(cache, profile, MinutesPrompts.Whole, all, byId.Keys, "全场纪要", progress, token,
+                    materials:select(transcript.Turns,6)).ConfigureAwait(false);
             else
             {
                 var batches = Batch(transcript.Turns);
@@ -51,7 +56,7 @@ namespace Huiyi
                     var batch = batches[i];
                     string position = "提取要点 " + (i+1) + " / " + batches.Count;
                     var chapter = await Request(cache, profile, MinutesPrompts.Chapter, Original(title, batch, names, pending),
-                        batch.Select(t => t.Id), position, progress, token).ConfigureAwait(false);
+                        batch.Select(t => t.Id), position, progress, token, materials:select(batch,4)).ConfigureAwait(false);
                     drafts.Add(chapter);
                     chapterItems.AddRange(chapter.Items);
                 }
@@ -69,7 +74,7 @@ namespace Huiyi
                             evidence = ids.Select(id => new {id, speaker=names[byId[id].Speaker], text=byId[id].Text, pending=pending[id].Distinct().ToArray()}).ToArray()});
                         string task = MinutesPrompts.Consolidate + (final ? "写全场纪要。" : "写这些相邻部分的综合纪要。");
                         next.Add(await Request(cache, profile, task, input, ids, final ? "全场归纳" : "合并相邻议题",
-                            progress, token).ConfigureAwait(false));
+                            progress, token, materials:select(ids.Select(id=>byId[id]),4)).ConfigureAwait(false));
                     }
                     drafts = next;
                 } while (drafts.Count > 1);
@@ -91,11 +96,15 @@ namespace Huiyi
                 var ids = all.Length <= wholeLimit ? (IEnumerable<string>)byId.Keys : support.Select(t => t.Id);
                 var coverage = chapterItems.Select(i => new {section=i.Section, label=i.Label, sources=i.Sources}).ToArray();
                 string auditInput = Json.Encode(new {draft, coverage, original});
-                draft = await Request(cache, profile, MinutesPrompts.Audit, auditInput, ids, "核对纪要结论与出处", progress, token, true, pending).ConfigureAwait(false);
+                var links=select(all.Length<=wholeLimit ? transcript.Turns : support,10);
+                draft = await Request(cache, profile, MinutesPrompts.Audit, auditInput, ids, "核对纪要结论与出处", progress, token, true, pending,links,byId).ConfigureAwait(false);
             }
+            if (knowledge!=null) knowledge.Check();
             return new MeetingMinutes {Provider=profile.Service == Provider.DeepSeek ? "DeepSeek" : "GPT", Model=profile.Model,
                 Generated=DateTimeOffset.Now.ToString("o"), TranscriptRevision=transcript.Revision, FromReviewedDraft=true,
-                FormatVersion=MeetingMinutes.TopicFormat, Title=draft.Title, Overview=draft.Overview, Items=draft.Items};
+                FormatVersion=MeetingMinutes.TopicFormat, Title=draft.Title, Overview=draft.Overview, Items=draft.Items,
+                SkippedNotes=draft.SkippedNotes, ProjectName=knowledge!=null && knowledge.Linked ? knowledge.Project.Name : null,
+                KnowledgeStamp=knowledge==null ? "" : knowledge.Stamp};
         }
 
         private static string Original(string title, IEnumerable<MeetingTurn> turns, Dictionary<string,string> names, ILookup<string,string> pending)
@@ -130,16 +139,28 @@ namespace Huiyi
 
         private async Task<MinutesOutline> Request(string cache, ApiProfile profile, string task, string input,
             IEnumerable<string> sourceIds, string stage, Action<string> progress, CancellationToken token, bool audit = false,
-            ILookup<string,string> pending = null)
+            ILookup<string,string> pending = null, MeetingMaterialContext materials=null, Dictionary<string,MeetingTurn> turns=null)
         {
             token.ThrowIfCancellationRequested();
             var allowed = new HashSet<string>(sourceIds, StringComparer.Ordinal);
             string instructions = MinutesPrompts.Instructions + task;
+            bool notes=audit && materials!=null && materials.Documents.Count>0;
+            if (materials!=null && materials.Any)
+            {
+                instructions+=MeetingMaterialContext.Rules;
+                input=materials.Attach(input);
+                if (notes) instructions+=DocumentNote.Prompt;
+            }
+            Func<string,MinutesOutline> verify=raw=>{
+                var outline=Checked(raw,allowed,audit,pending);
+                if (notes) outline.SkippedNotes=DocumentNote.Attach(Field(MeetingFiles.ResponseDocument(raw),"material_notes"),outline.Items,materials,turns);
+                return outline;
+            };
             string hash = MeetingFiles.Digest(Json.Encode(new[]{"topic-outline-v2", instructions, profile.Service.ToString(), profile.Model, input}));
             string path = Path.Combine(cache, hash + ".json");
             if (File.Exists(path))
             {
-                try { return Checked(File.ReadAllText(path, Encoding.UTF8), allowed, audit, pending); }
+                try { return verify(File.ReadAllText(path, Encoding.UTF8)); }
                 catch (InvalidDataException) { }
             }
             string correction = "";
@@ -147,9 +168,9 @@ namespace Huiyi
             {
                 progress((attempt == 0 ? "正在" : "正在校正") + stage);
                 string reply = await api.SendAsync(profile, instructions + correction, input, null, token,
-                    audit ? "meeting_minutes_review" : "meeting_minutes", Schema(audit), 600, "high").ConfigureAwait(false);
+                    audit ? "meeting_minutes_review" : "meeting_minutes", Schema(audit,notes), 600, "high").ConfigureAwait(false);
                 MinutesOutline verified;
-                try { verified = Checked(reply, allowed, audit, pending); }
+                try { verified = verify(reply); }
                 catch (InvalidDataException ex)
                 {
                     if (attempt != 0) throw new MeetingError(stage + "未通过校验。" + ex.Message + " 再点生成可复用已完成的部分。");
@@ -201,7 +222,7 @@ namespace Huiyi
             return ((Field(data,key) as string) ?? "").Trim();
         }
 
-        private static object Schema(bool audit)
+        private static object Schema(bool audit,bool notes)
         {
             var str = new { type = "string" };
             var row = new { type = "object", additionalProperties = false, required = new[] {"section","subsection","label","category","text","owner","due","sources"},
@@ -209,6 +230,7 @@ namespace Huiyi
                     sources = new { type = "array", items = str } } };
             var fields = new Dictionary<string,object> {{"title",str},{"overview",str},{"items",new {type="array",items=row}}};
             if (audit) fields.Add("uncertain_terms", new {type="array",items=str});
+            if (notes) fields.Add("material_notes", DocumentNote.Schema());
             return new {type="object",additionalProperties=false,required=fields.Keys.ToArray(),properties=fields};
         }
 

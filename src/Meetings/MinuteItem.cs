@@ -16,5 +16,6 @@ namespace Huiyi
         public string Due { get; set; }
 
         public List<string> Sources { get; set; }
+        public List<DocumentNote> Documents { get; set; }
     }
 }

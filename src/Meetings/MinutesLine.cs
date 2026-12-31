@@ -8,6 +8,7 @@ namespace Huiyi
         internal MinuteItem Item;
 
         internal List<TranscriptLine> Evidence;
+        public List<DocumentNote> Documents { get { return Item.Documents; } }
 
         public string Heading
         {

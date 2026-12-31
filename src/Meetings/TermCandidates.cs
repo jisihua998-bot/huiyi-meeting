@@ -95,14 +95,21 @@ namespace Huiyi
                 var targets=batch.ToDictionary(t=>t.Id,t=>t.Text);
                 var input=Json.Encode(new {meeting=archive.Manifest.Title, glossary=glossary,
                     review=Previous(source,start,end,manual),targets=batch.Select(t=>new {id=t.Id,text=t.Text}).ToArray()});
+                var instructions=CandidateInstructions;
+                if (archive.Knowledge!=null)
+                {
+                    var reference=archive.Knowledge.Context(String.Join("\n",batch.Select(t=>t.Text)),4,token);
+                    if (reference.Any) { input=reference.Attach(input); instructions+=MeetingMaterialContext.Rules; }
+                }
                 string stage="筛选候选词 " + (i+1) + " / " + batches.Count;
                 progress(stage);
                 var found=await Fetch(archive,profile,input,stage,progress,reply=>ReadCandidates(reply,targets),token,
-                    CandidateInstructions,"meeting_term_candidates",schema).ConfigureAwait(false);
+                    instructions,"meeting_term_candidates",schema).ConfigureAwait(false);
                 words.AddRange(found);
             }
             token.ThrowIfCancellationRequested();
             if (archive.Transcript!=source) throw new MeetingError("逐字稿已经变化，请重新提取。");
+            if (archive.Knowledge!=null) archive.Knowledge.Remember(words);
             return words.Distinct(StringComparer.Ordinal).ToList();
         }
     }

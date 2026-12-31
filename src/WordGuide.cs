@@ -29,6 +29,7 @@ namespace Huiyi
         private readonly Dictionary<int, WordReading> readings = new Dictionary<int, WordReading>();
         private CancellationTokenSource pending;
         private Run active;
+        private string termHint="";
         private bool waitingForHover;
         internal string Sentence { get; private set; }
 
@@ -100,7 +101,7 @@ namespace Huiyi
             ipa.Text = "";
             beats.Inlines.Clear();
             beats.Visibility = Visibility.Collapsed;
-            tip.Text = message;
+            tip.Text = termHint + message;
         }
         private void Display(WordReading reading, string note)
         {
@@ -113,7 +114,7 @@ namespace Huiyi
                 if (i > 0) beats.Inlines.Add(new Run(" · ") { Foreground = tip.Foreground });
                 beats.Inlines.Add(new Run(reading.Beats[i]) { FontWeight = reading.Stresses[i] == 1 ? FontWeights.Bold : FontWeights.Normal });
             }
-            tip.Text = String.Join(" ", new[] { note, reading.Estimated ? "估读。" : "", reading.Tip }.Where(x => !String.IsNullOrEmpty(x)));
+            tip.Text = termHint+String.Join(" ", new[] { note, reading.Estimated ? "估读。" : "", reading.Tip }.Where(x => !String.IsNullOrEmpty(x)));
         }
         private async void Select(Run run, bool click)
         {
@@ -124,6 +125,8 @@ namespace Huiyi
             Cancel();
             if (active != null) active.ClearValue(TextElement.BackgroundProperty);
             active = run;
+            string term=translator.Bank==null ? "" : translator.Bank.Reading(Sentence,offset);
+            termHint=term.Length==0 ? "" : "术语库  "+term+"　";
             active.Background = Highlight;
             selectedWord.Text = run.Text;
             prompt.Visibility = Visibility.Collapsed;

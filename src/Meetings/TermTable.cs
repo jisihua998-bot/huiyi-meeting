@@ -36,6 +36,7 @@ namespace Huiyi
     internal sealed class TermRow
     {
         public string Heard { get; set; }
+        public string Advice { get; set; }
         internal Action Changed;
         private string correction;
         public string Correction
@@ -97,7 +98,13 @@ namespace Huiyi
                 foreach (var group in draft.Proof.Findings.GroupBy(f=>f.Heard))
                 {
                     var row = Add(group.Key);
+                    bool fromSheet=row==null;
+                    if (fromSheet) row=Rows.FirstOrDefault(r=>r.Heard==group.Key);
                     if (row == null) continue;
+                    var appliedWord=group.FirstOrDefault(f=>f.Applied && !f.Manual);
+                    if (appliedWord!=null) row.Advice="已沿用 "+appliedWord.Term+"  ·  填原词可恢复";
+                    else if (group.Any(f=>!f.Applied && !String.IsNullOrEmpty(f.Term))) row.Advice="候选 "+group.First(f=>!f.Applied && !String.IsNullOrEmpty(f.Term)).Term;
+                    if (fromSheet) continue;
                     var applied = group.Where(f=>f.Manual).ToList();
                     if (applied.Count == 0) continue;
                     row.Correction = applied[0].Term;
@@ -188,7 +195,7 @@ namespace Huiyi
             return raw;
         }
 
-        internal int Apply()
+        internal int Apply(bool localOnly=false)
         {
             if (Dirty || !File.Exists(path) || File.ReadAllText(path)!=saved)
                 throw new MeetingError("请先保存对照表，再更新逐字稿。");
@@ -205,7 +212,7 @@ namespace Huiyi
                 foreach (var hit in row.Hits.Where(h=>h.Use && h.Editable))
                 {
                     var edit = new TermFinding {Id=hit.Turn.Id, Offset=hit.Offset, Heard=row.Heard, Occurrence=hit.Number,
-                        Applied=true, Manual=true, Term=term, Evidence="本场术语对照表", Reason="人工指定写法"};
+                        Applied=true, Manual=true, Term=term, ThisMeetingOnly=localOnly, Evidence="本场术语对照表", Reason="人工指定写法"};
                     edits.Add(edit);
                 }
             }
@@ -237,6 +244,7 @@ namespace Huiyi
             var review = new TerminologyReview {
                 Provider=old==null ? "人工" : old.Provider, Model=old==null ? "术语对照" : old.Model,
                 ManualOnly=old==null || old.ManualOnly, Glossary=old==null ? archive.ReadGlossary() : old.Glossary,
+                ContextStamp=old==null ? null : old.ContextStamp, Recognized=old==null ? null : old.Recognized,
                 Findings=findings.OrderBy(f=>original[f.Id].StartMs).ThenBy(f=>f.Offset).ToList()
             };
             archive.SaveTranscript(new MeetingTranscript {

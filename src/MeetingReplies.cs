@@ -75,7 +75,9 @@ namespace Huiyi
                 "Express only the intended meaning of points, which may be Chinese keywords or a complete reply. Use the question for natural phrasing, without filling in gaps." :
                 mode == ReplyMode.Shorten ? "Make wording shorter and easier to say. Preserve all substantive details." :
                 "Make wording tactful and conversational without changing the position, adding apologies or making concessions.";
-            return translator.SendAsync(profile, rules + task, Json.Encode(data), changed, cancel);
+            string instructions=rules+task;
+            string packet=translator.WithTerms(Json.Encode(data),data.question+" "+data.points+" "+data.wording,ref instructions);
+            return translator.SendAsync(profile, instructions, packet, changed, cancel);
         }
     }
 }

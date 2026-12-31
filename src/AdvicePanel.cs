@@ -147,7 +147,7 @@ namespace Huiyi
                 string scope = project == null ? "未关联项目，只能根据对话建议如何澄清。" :
                     "项目“" + project.Name + "”会带上全部答复边界、一段项目背景和最多四段匹配的启用资料。";
                 if (!confirm("开启后，每条新提问会额外调用一次 " + profile.Service + "（" + profile.Model + "），消耗 API 额度。\n\n" +
-                    "发送问题的中英文及允许用作前文的最近几句英文。" + scope +
+                    "发送问题的中英文、匹配的术语及允许用作前文的最近几句英文。" + scope +
                     "\n\n手写草稿不会发送。停止听译、切换项目、修改已保存的资料或服务设置时关闭。是否开启？")) return;
                 if (!busyListening || stopRequested || settings.Active != profile) return;
                 automaticProfile = profile;
@@ -193,7 +193,7 @@ namespace Huiyi
                 if (action != AdviceAction.Generate)
                 {
                     var plan = SuggestionPlan.Capture(item, rows, profile, project);
-                    await Task.Run(() => plan.Recall(adviceLibrary, project, work.Token), work.Token);
+                    await Task.Run(() => plan.Recall(adviceLibrary, project, work.Token,translator.Bank), work.Token);
                     work.Token.ThrowIfCancellationRequested();
                     state.Plan = plan;
                     state.Preview = !automatic;

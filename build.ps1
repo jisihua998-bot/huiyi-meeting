@@ -26,7 +26,7 @@ try {
     }
     $common += '/reference:' + (Join-Path $framework 'System.Xml.Linq.dll')
     $common += & (Join-Path $source 'Materials\PdfLibraries.ps1') -Work $metadata -Cache (Join-Path $PSScriptRoot 'build\packages')
-    foreach ($file in @('Main.xaml','Materials.xaml','LiveSettings.xaml','Settings.xaml','Components.xaml','engine-components.json','Meeting.xaml','MeetingList.xaml','TermSheet.xaml','Theme.xaml','Mark.png')) {
+    foreach ($file in @('Main.xaml','Materials.xaml','TermBank.xaml','LinkProject.xaml','LiveSettings.xaml','Settings.xaml','Components.xaml','engine-components.json','Meeting.xaml','MeetingList.xaml','TermSheet.xaml','Theme.xaml','Mark.png')) {
         $common += '/resource:' + (Join-Path $source $file) + ',' + $file
     }
     $common += '/resource:' + (Join-Path $source 'cmudict\cmudict.dict.gz') + ',cmudict.dict.gz'

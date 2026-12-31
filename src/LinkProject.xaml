@@ -1,0 +1,22 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="关联会议资料 · 会译" Width="578" SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+  <StackPanel Background="#F3F5F0">
+    <Border Background="#173F37" Padding="19,13"><TextBlock Text="关联会议资料" FontSize="21" FontWeight="SemiBold" Foreground="White"/></Border>
+    <Border Style="{StaticResource Card}" Margin="14,14,14,0" Padding="16">
+      <StackPanel>
+        <TextBlock Text="用于哪场会议" Style="{StaticResource Label}"/>
+        <RadioButton x:Name="This" Margin="0,10,0,0" VerticalContentAlignment="Center"><TextBlock x:Name="Title" TextTrimming="CharacterEllipsis"/></RadioButton>
+        <RadioButton x:Name="Next" Content="下一场录音或导入（只使用一次）" Margin="0,10,0,16" VerticalContentAlignment="Center"/>
+        <TextBlock Text="参考项目" Style="{StaticResource Label}"/>
+        <ComboBox x:Name="Projects" Margin="0,6,0,8" Height="35" AutomationProperties.Name="参考项目"/>
+        <TextBlock x:Name="Summary" TextWrapping="Wrap" Foreground="{StaticResource Teal}" FontSize="13"/>
+        <TextBlock Text="本地转写先按词库和资料校正已知写法。关联后，云端转写会追加一次按段校对。AI 提取、校对和纪要会把匹配词、项目背景以及启用资料的文件名、位置和相关文字片段发送给所选服务，消耗 API 额度。" Foreground="{StaticResource Muted}" FontSize="13" LineHeight="21" TextWrapping="Wrap" Margin="0,12,0,0"/>
+        <TextBlock Text="以后打开本场仍使用该项目。解除关联不会删除已有稿件、引用或词条。原始录音和文件不会被修改。" TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource Muted}" Margin="0,7,0,0"/>
+      </StackPanel>
+    </Border>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="14">
+      <Button x:Name="Cancel" Content="取消" Margin="0,0,8,0" IsCancel="True"/>
+      <Button x:Name="Apply" Content="保存关联" Style="{StaticResource Primary}"/>
+    </StackPanel>
+  </StackPanel>
+</Window>

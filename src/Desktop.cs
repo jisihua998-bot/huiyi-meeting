@@ -77,6 +77,7 @@ namespace Huiyi
             Func<ModifierKeys> modifiers = null, Func<System.Collections.Generic.List<AudioSource>> enumerate = null)
         {
             this.settings = settings; this.translator = translator; this.newSession = newSession;
+            translator.Bank=new TermBank(settings);
             var readModifiers = modifiers ?? (() => Keyboard.Modifiers);
             Window = Assets.Read<Window>("Main.xaml");
             Window.Title = "会译 " + typeof(MainDesk).Assembly.GetName().Version.ToString(3);
@@ -134,6 +135,16 @@ namespace Huiyi
             InitializeLive(enumerate ?? CoreAudio.Sources);
             InitializeReplies(readModifiers);
             InitializeMaterials();
+            Get<Button>("TermBank").Click += delegate {
+                try
+                {
+                    var panel=new BankDesk(settings,null);
+                    panel.Window.Owner=Window;
+                    panel.Window.ShowDialog();
+                    if (panel.Changed) InvalidateAdvice();
+                }
+                catch (Exception ex) { MessageBox.Show(Window,ex.Message,"术语库"); }
+            };
             Window.AddHandler(Button.ClickEvent, new RoutedEventHandler(delegate(object sender, RoutedEventArgs e) {
                 var button = e.OriginalSource as Button;
                 if (button == null) return;
