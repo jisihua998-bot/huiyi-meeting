@@ -66,6 +66,7 @@ namespace Huiyi
         private MeetingArchive archive;
 
         private MeetingRecorder recording;
+        private bool expandCapture;
 
         private CancellationTokenSource work;
 
@@ -122,6 +123,11 @@ namespace Huiyi
             Window.Width = Math.Min(Window.Width, SystemParameters.WorkArea.Width - 16.0);
             Window.Height = Math.Min(Window.Height, SystemParameters.WorkArea.Height - 16.0);
             history = Get<ComboBox>("History");
+            Window.SizeChanged += delegate { FitCapturePanel(); };
+            Get<Button>("CaptureToggle").Click += delegate {
+                expandCapture = !expandCapture;
+                FitCapturePanel();
+            };
             playbackInput = Get<ComboBox>("PlaybackInput");
             microphoneInput = Get<ComboBox>("MicrophoneInput");
             reviewTrack = Get<ComboBox>("ReviewTrack");
@@ -206,7 +212,7 @@ namespace Huiyi
                 if (select.ShowDialog(Window) == true) await ImportAudio(select.FileName);
             };
             Get<Button>("BrowseMeeting").Click += delegate {
-                var select = new OpenFileDialog { Title = "选择旧会议目录中的 meeting.json", Filter = "会译会议|meeting.json" };
+                var select = new OpenFileDialog { Title = "选择旧会议目录中的 meeting.json", Filter = "译席会议|meeting.json" };
                 if (select.ShowDialog(Window) == true) Try(delegate {
                     string folder = Path.GetDirectoryName(select.FileName);
                     if (archive == null || !String.Equals(archive.Folder, folder, StringComparison.OrdinalIgnoreCase))
@@ -245,6 +251,31 @@ namespace Huiyi
             Get<Button>("SaveEdit").Click += delegate
             {
                 Try(SaveEdit);
+            };
+            Get<Button>("LocateEvidence").Click += delegate { Try(()=>Locate(evidence.SelectedItem as TranscriptLine)); };
+            var find=Get<TextBox>("FindText");
+            Get<Button>("FindTurn").Click += delegate { Try(()=>FindTurn(false)); };
+            find.TextChanged+=delegate { Get<TextBlock>("FindHint").Visibility=find.Text.Length==0 ? Visibility.Visible : Visibility.Collapsed; };
+            Window.PreviewKeyDown+=(sender,args)=>{
+                if (Busy || lines.Count==0) return;
+                if (args.Key==Key.F && Keyboard.Modifiers==ModifierKeys.Control)
+                {
+                    args.Handled=true;
+                    Get<TabItem>("TranscriptTab").IsSelected=true;
+                    Window.UpdateLayout();
+                    find.Focus();
+                    find.SelectAll();
+                }
+                else if ((find.IsKeyboardFocused && args.Key==Key.Enter) || args.Key==Key.F3)
+                {
+                    args.Handled=true;
+                    Try(()=>FindTurn((Keyboard.Modifiers & ModifierKeys.Shift)!=0));
+                }
+                else if (find.IsKeyboardFocused && args.Key==Key.Escape)
+                {
+                    args.Handled=true;
+                    find.Clear();
+                }
             };
             Get<Button>("PlayEvidence").Click += delegate
             {
@@ -438,6 +469,7 @@ namespace Huiyi
                 archive.Dispose();
             }
             archive = next;
+            expandCapture = false;
             if (next!=null)
             {
                 next.Knowledge=new MeetingKnowledge(next,settings);
@@ -465,6 +497,7 @@ namespace Huiyi
             {
                 text = text + "   " + MeetingFiles.Time(archive.Manifest.DurationMs);
             }
+            Get<TextBox>("FindText").Clear();
             Get<TextBlock>("TranscriptTitle").Text = text;
             timeline.Maximum = ((archive == null) ? 0 : archive.Manifest.DurationMs);
             timeline.Value = 0.0;
@@ -663,6 +696,7 @@ namespace Huiyi
                     Pending = String.Join("、", pending[turn.Id].Distinct())
                 }).ToList();
             }
+            Get<DockPanel>("FindPanel").Visibility=lines.Count>0 ? Visibility.Visible : Visibility.Collapsed;
             Get<TextBlock>("ProofStatus").Text = stage;
             turns.ItemsSource = lines;
             turns.SelectedItem = lines.FirstOrDefault((TranscriptLine line) => line.Turn.Id == selectedId);
@@ -672,6 +706,42 @@ namespace Huiyi
             }
             ShowMinutes();
             UpdateControls();
+        }
+
+        private void FindTurn(bool backwards)
+        {
+            var field=Get<TextBox>("FindText");
+            string key=field.Text.Trim();
+            if (key.Length==0) { field.Focus(); SetStatus("请输入发言人、原始识别或校对稿中的文字。"); return; }
+            Func<string,bool> contains=value=>(value ?? "").IndexOf(key,StringComparison.OrdinalIgnoreCase)>=0;
+            var hits=Enumerable.Range(0,lines.Count).Where(i=>contains(lines[i].Text) ||
+                contains(lines[i].Turn.RawText) || contains(lines[i].Speaker)).ToList();
+            if (hits.Count==0) { SetStatus("没有找到匹配的发言。按 Esc 可清空查找。"); return; }
+            int current=turns.SelectedIndex;
+            int index=backwards ? hits.FindLastIndex(i=>i<current) : hits.FindIndex(i=>i>current);
+            if (index<0) index=backwards ? hits.Count-1 : 0;
+            var hit=lines[hits[index]];
+            if (Locate(hit)) SetStatus("匹配发言 "+(index+1)+" / "+hits.Count+"   ·   "+hit.Turn.TimeLabel+
+                (contains(hit.Text) ? "" : contains(hit.Speaker) ? "   ·   发言人" : "   ·   匹配到原始识别，校对稿已修改。"));
+        }
+
+        private bool Locate(TranscriptLine target)
+        {
+            if (target==null || Busy || !lines.Contains(target)) return false;
+            Get<TabItem>("TranscriptTab").IsSelected=true;
+            var current=turns.SelectedItem as TranscriptLine;
+            var speaker=speakerChoice.SelectedItem as MeetingSpeaker;
+            if (current!=null && current!=target &&
+                (Get<TextBox>("TurnText").Text!=current.Text || speaker==null || speaker.Id!=current.Turn.Speaker ||
+                 Get<TextBox>("SpeakerName").Text!=speaker.Name || Get<TextBox>("SpeakerRole").Text!=(speaker.Role ?? "")))
+            {
+                SetStatus("当前发言有未保存的修改。请先保存校对，再定位其他发言。");
+                return false;
+            }
+            turns.SelectedItem=target;
+            turns.ScrollIntoView(target);
+            SetStatus("已定位到 "+target.Turn.TimeLabel+" 的发言。切回「会后纪要」可继续核对。");
+            return true;
         }
 
         private void SelectTurn()
@@ -709,7 +779,7 @@ namespace Huiyi
             if (archive.Transcript != before)
             {
                 ShowTranscript(selected == null ? null : selected.Turn.Id);
-                SetStatus("已按人工对照更新校对稿，原始逐字稿已保留。需要新纪要时点「从逐字稿生成」。");
+                SetStatus("已按所选位置更新校对稿，原始逐字稿已保留。需要新纪要时点「从逐字稿生成」。");
             }
         }
 
@@ -769,8 +839,10 @@ namespace Huiyi
         private void SettingsChanged()
         {
             Get<TextBlock>("Provider").Text = ProviderName;
+            Get<TextBlock>("Provider").ToolTip = "会议整理模型 · "+settings.Active.MeetingModel;
             Get<ComboBoxItem>("CloudSpeech").Content = ProviderName + " 原声 · 连续长段";
-            Get<Button>("AudioMinutes").ToolTip = "使用 " + ProviderName + " 听写原声、校对专业用词，再根据校对稿生成纪要。";
+            Get<Button>("AudioMinutes").ToolTip = "使用 " + ProviderName + " 分段听写原声，再校对和整理纪要。可复用相同服务已完成的转写。";
+            Get<Button>("Summarize").ToolTip="使用 "+settings.Active.MeetingModel+" 处理当前逐字稿，按需带上匹配词和关联项目片段。不会重新上传录音。";
             Get<Button>("Proofread").ToolTip = "使用 " + ProviderName + " 校对。复核时附上本场上版对应段落，保留已应用的术语和人工确认的发言。";
             Try(ShowMinutes);
         }
@@ -810,6 +882,7 @@ namespace Huiyi
                     where byId.ContainsKey(id)
                     select byId[id]).ToList()
             }).ToList();
+            if (minuteItems.Items.Count>0) minuteItems.SelectedIndex=0;
             textBlock.Text = (meetingMinutes.FromReviewedDraft ? "校对稿 v" + meetingMinutes.TranscriptRevision : "旧版纪要")
                 + " · " + meetingMinutes.Model + " · " + minuteItems.Items.Count + " 条";
             if (!String.IsNullOrWhiteSpace(meetingMinutes.Title))
@@ -973,8 +1046,21 @@ namespace Huiyi
             }
         }
 
+        // Keep stop and elapsed time in reach, even when reviewing a previous meeting on a small screen.
+        private void FitCapturePanel()
+        {
+            bool compact = Window.ActualHeight > 0 && Window.ActualHeight < 740 &&
+                recording == null && archive != null && archive.Transcript != null;
+            var toggle = Get<Button>("CaptureToggle");
+            toggle.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
+            toggle.Content = expandCapture ? "收起设置" : "录音与导入";
+            history.Width = compact && Window.ActualWidth < 850 ? 144 : 208;
+            Get<Border>("CapturePanel").Visibility = compact && !expandCapture ? Visibility.Collapsed : Visibility.Visible;
+        }
+
         private void UpdateControls()
         {
+            FitCapturePanel();
             bool flag = !Busy && !closing;
             bool flag2 = archive != null && archive.Manifest.Finalized && reviewTrack.Items.Count > 0;
             bool flag3 = archive != null && archive.Transcript != null;
@@ -995,7 +1081,7 @@ namespace Huiyi
             Get<Button>("LinkProject").IsEnabled = Get<Button>("MeetingBank").IsEnabled = flag;
             Get<Button>("Transcribe").IsEnabled = flag && flag2;
             Get<Button>("Transcribe").Content = flag3 ? "重新转写" : "生成逐字稿";
-            Get<Button>("Transcribe").ToolTip = "重新转写会备份原有逐字稿和纪要。";
+            Get<Button>("Transcribe").ToolTip = flag3 ? "重新转写前备份原有逐字稿和纪要。" : "按所选方式转写，原稿保存在本场稿件目录。";
             Get<Button>("ImportAudio").IsEnabled = Get<Button>("BrowseMeeting").IsEnabled = flag;
             Get<ComboBox>("SpeechChoice").IsEnabled = flag || (recording != null && !closing);
             Get<Button>("Play").IsEnabled = flag2 && reviewTrack.SelectedItem != null;
@@ -1008,13 +1094,18 @@ namespace Huiyi
             var glossary = Get<Button>("Glossary");
             glossary.IsEnabled = flag && archive != null;
             glossary.Content = flag3 ? "术语对照…" : "术语参考…";
-            glossary.ToolTip = flag3 ? "填写正确写法，保存对照表后手动更新逐字稿。" : "可先提供参考词。生成逐字稿后，这里会变为术语对照表。";
+            glossary.ToolTip = flag3 ? "右栏已填入推荐词。可逐词修改，保存后更新勾选的位置。" : "可先提供参考词。生成逐字稿后，这里会变为术语对照表。";
             Get<Button>("Proofread").IsEnabled = flag && flag3;
             Get<Grid>("EditPanel").IsEnabled = flag && turns.SelectedItem != null;
             Get<Button>("ProviderSettings").IsEnabled = flag;
             Get<Button>("Summarize").IsEnabled = flag && flag3;
             Get<Button>("AudioMinutes").IsEnabled = flag && flag2;
-            Get<Button>("PlayEvidence").IsEnabled = evidence.SelectedItem != null;
+            var source=evidence.SelectedItem as TranscriptLine;
+            Get<Button>("PlayEvidence").IsEnabled = flag2 && source!=null && archive.Parts(source.Turn.Track).Count>0;
+            Get<Button>("LocateEvidence").IsEnabled = flag && source!=null;
+            Get<DockPanel>("FindPanel").IsEnabled = flag;
+            var selectedLine=turns.SelectedItem as TranscriptLine;
+            Get<Button>("PlayTurn").IsEnabled=flag2 && selectedLine!=null && archive.Parts(selectedLine.Turn.Track).Count>0;
             Button button2 = Get<Button>("CancelWork");
             Visibility visibility2 = (Get<ProgressBar>("Progress").Visibility = ((work == null) ? Visibility.Collapsed : Visibility.Visible));
             button2.Visibility = visibility2;

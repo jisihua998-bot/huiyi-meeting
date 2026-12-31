@@ -68,7 +68,7 @@ namespace Huiyi
                 if (panel.Window.ShowActivated) panel.Window.Activate();
                 if (useQuestion) panel.UseQuestion();
             }
-            catch (Exception ex) { MessageBox.Show(Window, "无法打开会议资料。\n" + ex.Message, "会译"); }
+            catch (Exception ex) { MessageBox.Show(Window, "无法打开会议资料。\n" + ex.Message, "译席"); }
         }
     }
 
@@ -121,7 +121,7 @@ namespace Huiyi
                     dirty = true;
                     Button("SaveProject").Content = "保存并使用";
                     if (showingResults) ShowFiles();
-                    Notice("背景有修改，请保存后再检索。");
+                    Notice("项目内容有修改，请保存后再检索。");
                 };
             picker.SelectionChanged += delegate {
                 if (!binding) Switch(picker.SelectedItem as MaterialProject);
@@ -141,7 +141,19 @@ namespace Huiyi
                 Get<TextBlock>("QueryHint").Visibility = Show(query.Text.Length == 0);
                 if (showingResults) ShowFiles();
             };
+            Window.PreviewKeyDown += delegate(object sender, KeyEventArgs e) {
+                if (e.Key != Key.F || Keyboard.Modifiers != ModifierKeys.Control || !query.IsEnabled) return;
+                e.Handled = true;
+                query.Focus();
+                query.SelectAll();
+            };
             query.PreviewKeyDown += delegate(object sender, KeyEventArgs e) {
+                if (e.Key == Key.Escape && query.Text.Length > 0)
+                {
+                    e.Handled = true;
+                    query.Clear();
+                    Notice(Help);
+                }
                 if (e.Key == Key.Return) { e.Handled = true; if (!e.IsRepeat) Search(); }
             };
             Button("CopyText").Click += delegate {
@@ -240,7 +252,7 @@ namespace Huiyi
         private bool AllowLeave()
         {
             if (!dirty) return true;
-            var answer = MessageBox.Show(Window, "项目背景有未保存的修改。要先保存吗？", "会议资料",
+            var answer = MessageBox.Show(Window, "项目内容有未保存的修改。要先保存吗？", "会议资料",
                 MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Yes);
             return answer == MessageBoxResult.No || (answer == MessageBoxResult.Yes && Save());
         }
@@ -262,7 +274,7 @@ namespace Huiyi
         }
         private void Delete()
         {
-            if (!Saved || MessageBox.Show(Window, "将“" + project.Name + "”的项目背景和全部文字副本移到回收站？\n原始文件和会议记录不受影响。",
+            if (!Saved || MessageBox.Show(Window, "将“" + project.Name + "”的项目资料和全部文字副本移到回收站？\n原始文件和会议记录会保留，后续将无法使用该项目检索或生成建议。",
                 "删除项目", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             try
             {
@@ -460,7 +472,7 @@ namespace Huiyi
             if (!Ready()) return;
             string text = query.Text.Trim();
             if (text.Length == 0) { Notice("请输入关键词，或点击“用当前问题”。"); query.Focus(); return; }
-            if (text.Length > 1600) text = text.Substring(0, 1600);
+            if (text.Length > 1600) text = text.Substring(0, Char.IsHighSurrogate(text[1599]) ? 1599 : 1600);
             Busy(true);
             Notice("正在检索当前项目…");
             try

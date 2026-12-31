@@ -79,7 +79,12 @@ namespace Huiyi
                 catch (Exception ex) { Message(ex.Message,true); }
             };
             Get<Button>("Close").Click += delegate { Window.Close(); };
-            Window.PreviewKeyDown += (s,e) => { if (e.Key==Key.Escape) {e.Handled=true; Window.Close();} };
+            Window.PreviewKeyDown += (s,e) => {
+                if (e.Key==Key.Escape) { e.Handled=true; Window.Close(); return; }
+                if (work!=null || Keyboard.Modifiers!=ModifierKeys.Control) return;
+                if (e.Key==Key.F) { e.Handled=true; search.Focus(); search.SelectAll(); }
+                if (e.Key==Key.S) { e.Handled=true; Save(); }
+            };
             Window.Closing += (s,e) => {
                 if (work!=null) {closing=true; work.Cancel(); e.Cancel=true; return;}
                 if (!table.Dirty) return;
@@ -103,7 +108,9 @@ namespace Huiyi
 
         private void Hint()
         {
-            Get<TextBlock>("Hint").Text=settings.Selected+" 使用原稿、上版对应段落、匹配词及关联资料片段推测写法。更新时可选「仅改本场」。";
+            var label=Get<TextBlock>("Hint");
+            label.Text=settings.Selected+" 会根据原稿、上版对应段落和匹配词"+(archive.Knowledge!=null && archive.Knowledge.Linked ? "及关联资料" : "")+"推荐写法。更新时可选「仅改本场」。";
+            label.ToolTip=settings.Active.MeetingModel+" · AI 提取使用会议整理模型。保存与更新在本地完成。";
         }
 
         private void Observe(TermRow row)

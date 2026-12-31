@@ -68,7 +68,7 @@ namespace Huiyi
             Directory.CreateDirectory(Root);
             FileStream gate;
             try { gate = new FileStream(Path.Combine(Root,"install.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None); }
-            catch (IOException) { throw new IOException("另一个会译窗口正在安装组件，请等它完成后再试。"); }
+            catch (IOException) { throw new IOException("另一个译席窗口正在安装组件，请等它完成后再试。"); }
             using (gate)
             {
                 string cache = Path.Combine(Root,"downloads");

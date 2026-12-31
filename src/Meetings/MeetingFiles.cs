@@ -84,11 +84,16 @@ namespace Huiyi
             return library;
         }
 
+        internal static bool IsBundleName(string name)
+        {
+            return name.StartsWith("译席-",StringComparison.Ordinal) || name.StartsWith("会译-",StringComparison.Ordinal);
+        }
+
         internal static string ProductRoot()
         {
             DirectoryInfo directoryInfo = new DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory);
             DirectoryInfo directoryInfo2 = (directoryInfo.Name.Equals("build", StringComparison.OrdinalIgnoreCase) ? directoryInfo.Parent : directoryInfo);
-            if (directoryInfo2 != null && directoryInfo2.Name.StartsWith("会译-", StringComparison.Ordinal) && directoryInfo2.Parent != null)
+            if (directoryInfo2 != null && IsBundleName(directoryInfo2.Name) && directoryInfo2.Parent != null)
             {
                 return directoryInfo2.Parent.FullName;
             }

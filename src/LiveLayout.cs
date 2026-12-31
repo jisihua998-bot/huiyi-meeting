@@ -49,8 +49,10 @@ namespace Huiyi
         private void ReadyHint()
         {
             bool translateAny = configuration.Inputs.Any(x => x.Enabled && x.Translate);
-            string hint = settings.Selected == Provider.DeepSeek ? "说完一段后显示英文" : "发言时实时显示英文";
-            SetListeningState("待开始", "等待开始听译", hint + (translateAny ? "，按配置显示中文。" : "原文。"));
+            bool local = settings.Selected == Provider.DeepSeek && settings.LocalLiveSpeech;
+            string hint = local ? "本地识别英文" : settings.Selected == Provider.DeepSeek ? "说完一段后显示英文原文" : "随发言显示英文原文";
+            string description = translateAny ? (local ? "，译成中文时会发送文字。" : "。\n按音源设置自动附上中文翻译。") : "，不翻译成中文。";
+            SetListeningState("未开始收音", "等待开始听译", hint + description);
         }
 
         private void ShowInputs()
@@ -102,15 +104,23 @@ namespace Huiyi
             Get<Button>("Materials").Content = small ? "资料" : "会议资料";
             Get<Button>("TermBank").Content = small ? "词库" : "术语库";
             Get<Button>("Meetings").Content = small ? "记录" : "会议记录";
+            Window.Tag = Window.ActualWidth < 850 ? "Compact" : null;
+            Get<TextBlock>("Wordmark").Visibility = Show(Window.ActualWidth >= 850);
+            Get<Border>("NavRule").Visibility = Show(!small);
+            Get<TextBlock>("ShortcutHint").Visibility = Show(Window.ActualWidth >= 940);
             Get<TextBlock>("ProjectTitle").Visibility = Show(!small);
             foreach (var name in new[] { "Materials", "Meetings", "Pin", "Settings", "TermBank" })
-                Get<Button>(name).Padding = new Thickness(small ? 7 : 13, 7, small ? 7 : 13, 7);
+            {
+                var nav = Get<Button>(name);
+                nav.Padding = new Thickness(small ? 6 : 10, 7, small ? 6 : 10, 7);
+                nav.FontSize = small ? 12.5 : 14;
+            }
             string[] longNames = { "键盘翻译", "会议应答", "实时听译" };
             string[] shortNames = { "翻译", "应答", "听译" };
             for (int i = 0; i < 3; i++)
             {
                 tabs[i].Content = small ? shortNames[i] : longNames[i];
-                tabs[i].ToolTip = (capacity == 1 ? "切换到" : "显示或收起") + longNames[i];
+                tabs[i].ToolTip = (capacity == 1 ? "切换到" : "显示或收起") + longNames[i] + "（Ctrl + " + (i + 1) + "）";
                 tabs[i].Padding = new Thickness(small ? 8 : 13, 5, small ? 8 : 13, 5);
             }
             Get<Button>("MeetingConfig").Padding = listen.Padding = new Thickness(small ? 9 : 14, 6, small ? 9 : 14, 6);
@@ -124,8 +134,8 @@ namespace Huiyi
                 bool visible = (mask & (1 << i)) != 0;
                 cards[i].Visibility = Show(visible);
                 tabs[i].FontWeight = visible ? FontWeights.SemiBold : FontWeights.Normal;
-                tabs[i].Background = visible ? (Brush)Window.FindResource("Teal") : Brushes.White;
-                tabs[i].Foreground = visible ? Brushes.White : (Brush)Window.FindResource("Muted");
+                tabs[i].Background = visible ? Brushes.White : Brushes.Transparent;
+                tabs[i].Foreground = (Brush)Window.FindResource(visible ? "Teal" : "Muted");
                 if (!visible) continue;
                 Grid.SetColumn(cards[i], slot * 2);
                 var column = grid.ColumnDefinitions[slot * 2];
@@ -162,6 +172,7 @@ namespace Huiyi
         }
         private void UpdateFocus()
         {
+            UpdateWelcome();
             var order = new[] { 0, 1 }.Where(i => configuration.Inputs[i].Enabled)
                 .OrderBy(i => configuration.Inputs[i].Role == LiveRole.Self ? 2 :
                     configuration.Inputs[i].Role == LiveRole.Other ? 0 : 1).ToArray();
@@ -185,7 +196,7 @@ namespace Huiyi
             bool same = pinned != null && pinned != first && (pinned == second || !pair);
             ShowFocus(1, same ? first : second, same ? "最新发言" : pair ? Headline(order[1]) : "上一句",
                 pair && configuration.Inputs[order[1]].Role == LiveRole.Self ?
-                "开口后，在这里看会译听到了什么。" : pair ? "另一路音源的最新发言会显示在这里。" : "启用双路后，这里可以单独查看自己的发言。");
+                "开口后，在这里核对自己说的话。" : pair ? "另一路音源的最新发言会显示在这里。" : "启用双路后，这里可以单独查看自己的发言。");
         }
         private string Headline(int index)
         {

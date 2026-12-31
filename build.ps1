@@ -10,7 +10,7 @@ if (!(Test-Path -LiteralPath (Join-Path $framework 'csc.exe'))) {
 $csc = Join-Path $framework 'csc.exe'
 $source = Join-Path $PSScriptRoot 'src'
 [void][IO.Directory]::CreateDirectory($OutputDirectory)
-$output = Join-Path $OutputDirectory '会译.exe'
+$output = Join-Path $OutputDirectory '译席.exe'
 $metadata = Join-Path ([IO.Path]::GetTempPath()) ('HuiyiBuild-' + [Guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($metadata)
 $generated = Join-Path $metadata 'Version.cs'

@@ -48,7 +48,7 @@ namespace Huiyi
         {
             string engine = engineFolder ?? await EngineComponents.RequireAsync(local,token).ConfigureAwait(false);
             string python = Path.Combine(engine, "runtime", "Scripts", "python.exe");
-            if (!File.Exists(python) || !File.Exists(script)) throw new MeetingError("找不到录音处理程序。请检查语音组件，或重新运行会译安装程序。");
+            if (!File.Exists(python) || !File.Exists(script)) throw new MeetingError("找不到录音处理程序。请检查语音组件，或重新运行译席安装程序。");
             string models = engineFolder == null ? EngineComponents.ModelFolder(engine) : Path.Combine(engine,"models");
             var info = new ProcessStartInfo(python, "-X utf8 -B " + Quote(script) + " --models " + Quote(models) + " " + arguments) {
                 UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = engine,

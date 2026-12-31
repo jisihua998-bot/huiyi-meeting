@@ -281,19 +281,35 @@ namespace Huiyi
             }
         }
 
-        private string EarlierDraft(string name)
+        private string EarlierDraft(string path, string previous)
         {
+            string name = Path.GetFileName(path);
             string history = Path.Combine(Folder, "历次稿件");
             Directory.CreateDirectory(history);
+            // Preserve the Markdown verbatim, including hand edits, and keep its relative excerpt links working.
+            if (name.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
+            {
+                foreach (Match match in Regex.Matches(previous, @"\]\(\./((?:稿件/)?资料引用/([0-9A-F]{24})\.txt)\)"))
+                {
+                    string relative = match.Groups[1].Value;
+                    string original = Path.Combine(Path.GetDirectoryName(path), relative);
+                    string destination = Path.Combine(history, relative);
+                    if (!File.Exists(original) || File.Exists(destination)) continue;
+                    string body = File.ReadAllText(original);
+                    if (!MeetingFiles.Digest(body).StartsWith(match.Groups[2].Value, StringComparison.Ordinal)) continue;
+                    Directory.CreateDirectory(Path.GetDirectoryName(destination));
+                    MeetingFiles.WriteText(destination, body);
+                }
+            }
             return Path.Combine(history, DateTime.Now.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture)
                 + "-" + Guid.NewGuid().ToString("N").Substring(0, 8) + "-" + name);
         }
 
         internal void WriteChanged(string path, string content)
         {
-            bool exists = File.Exists(path);
-            if (exists && File.ReadAllText(path) == content) return;
-            MeetingFiles.WriteText(path, content, exists ? EarlierDraft(Path.GetFileName(path)) : null);
+            string previous = File.Exists(path) ? File.ReadAllText(path) : null;
+            if (previous == content) return;
+            MeetingFiles.WriteText(path, content, previous == null ? null : EarlierDraft(path, previous));
         }
 
         internal void PublishDraft(string name, string content)
@@ -305,7 +321,7 @@ namespace Huiyi
         private void RetireDraft(string name)
         {
             string path = Path.Combine(Drafts, name);
-            if (File.Exists(path)) File.Move(path, EarlierDraft(name));
+            if (File.Exists(path)) File.Move(path, EarlierDraft(path, File.ReadAllText(path)));
         }
 
         internal void ReplaceTranscript(MeetingTranscript fresh)

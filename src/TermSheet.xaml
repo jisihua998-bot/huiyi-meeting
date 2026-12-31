@@ -1,13 +1,13 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="会译 · 术语对照" Width="798" Height="684" MinWidth="660" MinHeight="520"
+        Title="译席 · 术语对照" Width="798" Height="684" MinWidth="660" MinHeight="520"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
-  <Grid Background="#F3F5F0">
+  <Grid Background="{StaticResource Page}">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
       <RowDefinition Height="2*"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/>
       <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
-    <Border Background="#173F37" Padding="18,12">
+    <Border Background="{StaticResource Header}" Padding="18,12">
       <DockPanel>
         <TextBlock DockPanel.Dock="Left" Text="术语对照" Foreground="White" FontSize="22" FontWeight="SemiBold"/>
         <TextBlock x:Name="TitleText" FontSize="13" VerticalAlignment="Center" TextAlignment="Right" Margin="18,0,0,0"
@@ -19,11 +19,11 @@
         <Button x:Name="Extract" Content="AI 提取术语" DockPanel.Dock="Left" Style="{StaticResource Primary}" Margin="0,0,12,0"/>
         <Button x:Name="Add" Content="补充原词" DockPanel.Dock="Right" Margin="6,0,0,0" ToolTip="将搜索框中的原文加入对照表"/>
         <TextBlock Text="搜索或补充" Style="{StaticResource Label}" Margin="0,0,8,0"/>
-        <TextBox x:Name="Search" Height="34" Padding="8,5" VerticalContentAlignment="Center" AutomationProperties.Name="搜索词语或输入原稿中遗漏的词"/>
+        <TextBox x:Name="Search" ToolTip="按原词、推荐词或簇名查找（Ctrl + F）。输入原稿中的词，按 Enter 可补充。" Height="34" Padding="8,5" VerticalContentAlignment="Center" AutomationProperties.Name="搜索词语或输入原稿中遗漏的词"/>
       </DockPanel>
       <TextBlock x:Name="Hint" Margin="0,7,0,0" FontSize="12" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
     </StackPanel>
-    <Border Grid.Row="2" Background="#E2ECE6" Margin="15,0" Padding="12,8">
+    <Border Grid.Row="2" Background="{StaticResource Soft}" Margin="15,0" Padding="12,8">
       <Grid>
         <Grid.ColumnDefinitions><ColumnDefinition Width="44*"/><ColumnDefinition Width="56*"/></Grid.ColumnDefinitions>
         <TextBlock x:Name="LeftHeader" Text="初次识别" Foreground="#265748" FontWeight="SemiBold"/>
@@ -121,7 +121,7 @@
       <CheckBox x:Name="OnlyHere" Content="仅改本场" VerticalAlignment="Center" Margin="6,0,0,0" ToolTip="勾选后不将本次更新的改法沿用到其他会议"/>
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
         <Button x:Name="Close" Content="关闭" Padding="14,6" Margin="0,0,8,0"/>
-        <Button x:Name="Save" Content="保存对照表" Margin="0,0,8,0" ToolTip="只保存本场会议的对应关系，不改变稿件。"/>
+        <Button x:Name="Save" Content="保存对照表" Margin="0,0,8,0" ToolTip="仅保存对照表（Ctrl + S）。更新逐字稿后改动才会进入稿件。"/>
         <Button x:Name="Update" Content="更新逐字稿" Style="{StaticResource Primary}" ToolTip="用保存的对应关系更新校对稿，原稿不变。"/>
       </StackPanel>
     </DockPanel>

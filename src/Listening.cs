@@ -49,6 +49,7 @@ namespace Huiyi
 
         private static async Task Send(ClientWebSocket socket, object message, CancellationToken token)
         {
+            token.ThrowIfCancellationRequested();
             byte[] bytes = Encoding.UTF8.GetBytes(Json.Encode(message));
             await socket.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, token).ConfigureAwait(false);
         }
@@ -60,13 +61,15 @@ namespace Huiyi
                 do
                 {
                     part = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), token).ConfigureAwait(false);
+                    token.ThrowIfCancellationRequested();
                     if (part.MessageType == WebSocketMessageType.Close) throw new IOException("实时连接已关闭。");
                     if (part.MessageType != WebSocketMessageType.Text) throw new MeetingError("服务返回了不受支持的音频转写事件。");
                     message.Write(buffer, 0, part.Count);
                     if (message.Length > 2000000) throw new MeetingError("单条字幕超过可处理长度，请重新开始听译。");
                 } while (!part.EndOfMessage);
-                var data = Json.Read(Encoding.UTF8.GetString(message.GetBuffer(), 0, (int)message.Length));
-                if (Json.Str(data, "type") == "error") throw MeetingError.Api(0, Json.Str(Json.Obj(data, "error"), "code"));
+                var data = MeetingError.Parse(Encoding.UTF8.GetString(message.GetBuffer(), 0, (int)message.Length));
+                if (data==null) throw new MeetingError("服务返回的实时转写事件格式无法读取，请重新开始听译。");
+                if (Json.Str(data, "type") == "error") throw MeetingError.Api(0, MeetingError.Code(data));
                 return data;
             }
         }
@@ -113,9 +116,10 @@ namespace Huiyi
                         evt.Kind = "final"; evt.Text = Json.Str(data, "transcript"); break;
                     case "conversation.item.input_audio_transcription.failed":
                         if (!terminal.Add(id)) continue;
-                        evt.Kind = "failed"; evt.Text = MeetingError.Api(0, Json.Str(Json.Obj(data, "error"), "code")).Message; break;
+                        evt.Kind = "failed"; evt.Text = MeetingError.Api(0, MeetingError.Code(data)).Message; break;
                     default: continue;
                 }
+                token.ThrowIfCancellationRequested();
                 publish(evt);
                 if (evt.Kind == "final" || evt.Kind == "failed")
                 {
@@ -153,6 +157,8 @@ namespace Huiyi
         }
         public async Task RunAsync(string key, AudioSource source, Action ready, Action<double> meter, Action<TurnEvent> publish)
         {
+            abort.Token.ThrowIfCancellationRequested();
+            if (String.IsNullOrWhiteSpace(key)) throw new MeetingError("请在 API 设置中填写 OpenAI 密钥。");
             using (var socket = new ClientWebSocket())
             using (var queue = new BlockingCollection<AudioPacket>(110))
             {

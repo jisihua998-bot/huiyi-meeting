@@ -128,6 +128,14 @@ namespace Huiyi
                     string link=Directory.GetFiles(Path.Combine(meeting.Drafts,"资料引用"),"*.txt").Single();
                     Must(md.Contains("./资料引用/"+Path.GetFileName(link)) && md.Contains("报告底稿.txt") && !md.Contains("虚构") &&
                         File.ReadAllText(link).Contains(original) && File.ReadAllText(path)==original,"Broken link or modified input document.");
+                    string manual = md + "\n附记。";
+                    string current = Path.Combine(meeting.Drafts, MeetingMinutes.DraftName(minutes.Provider));
+                    File.WriteAllText(current, manual);
+                    minutes.Save(meeting);
+                    var history = Path.Combine(meeting.Folder, "历次稿件");
+                    Must(Directory.GetFiles(history, "*.md").Any(p => File.ReadAllText(p) == manual) &&
+                        File.ReadAllText(Path.Combine(history, "资料引用", Path.GetFileName(link))) == File.ReadAllText(link),
+                        "Archived minutes lost manual edits or linked document excerpt.");
                     knowledge.Remember();
                     Must(knowledge.IndexWarning=="" && bank.Mentions().Count(m=>m.Heard=="法锐包" && m.Start==64200 && m.End==72000)==1,
                         "Duplicate mentions or missing times. "+knowledge.IndexWarning);

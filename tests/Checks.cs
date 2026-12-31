@@ -358,6 +358,10 @@ namespace Huiyi
                     Environment.SetEnvironmentVariable("OPENAI_API_KEY", null, EnvironmentVariableTarget.Process);
                     Environment.SetEnvironmentVariable("DEEPSEEK_API_KEY", null, EnvironmentVariableTarget.Process);
                     Audio(); TestPreferences(args[0]); ModelChecks(args[0]);
+                    await WorkspaceChecks(args[0]);
+                    await TransportChecks(args[0]);
+                    await ReplyPolishChecks(args[0]);
+                    await RecordPolishChecks(args[0]);
                     await MaterialChecks(args[0]);
                     await CandidateRecommendationChecks(args[0]);
                     await TermClusterChecks(args[0]);

@@ -13,6 +13,8 @@ namespace Huiyi
     {
         private enum AdviceAction { Prepare, Generate, Automatic }
         private MaterialLibrary adviceLibrary;
+        // Reuse the current project's per-file cache for nearby questions without pinning a large project.
+        private WeakReference<MaterialProject> adviceCache;
         private ApiProfile automaticProfile;
         private string automaticRevision;
         private readonly SemaphoreSlim adviceSlots = new SemaphoreSlim(2, 2);
@@ -48,7 +50,7 @@ namespace Huiyi
             Get<Button>("AdoptAdvice").Click += delegate {
                 var item = selectedReply;
                 if (item == null || item.Work != null || item.Advice.Work != null || item.Advice.Reply == null) return;
-                if (!StillCurrent(item.Advice.Plan)) { InvalidateAdvice(); return; }
+                if (!ValidateAdvice(item)) return;
                 item.Previous = item.English;
                 item.RestoreBlank = item.English.Length == 0;
                 SetReplyText(item, item.Advice.Reply.English);
@@ -60,7 +62,8 @@ namespace Huiyi
                 wording.ScrollToHome();
             };
             Get<Button>("CopyAdvice").Click += delegate {
-                if (selectedReply == null || selectedReply.Advice.Reply == null) return;
+                if (selectedReply == null || selectedReply.Advice.Reply == null || selectedReply.Advice.Work != null ||
+                    !ValidateAdvice(selectedReply)) return;
                 var state = selectedReply.Advice;
                 try { Clipboard.SetText(state.Reply.English); state.Notice = "已复制建议英文。"; }
                 catch (ExternalException) { state.Notice = "剪贴板忙，请重试。"; }
@@ -95,6 +98,17 @@ namespace Huiyi
             try { return plan != null && plan.Revision == SuggestionPlan.Stamp(SuggestionPlan.Active(adviceLibrary)); }
             catch (Exception) { return false; }
         }
+        // Recheck both before sending and after every await. A corrected caption affects only its own draft.
+        private bool ValidateAdvice(ReplyDraft item)
+        {
+            var state = item.Advice;
+            if (!StillCurrent(state.Plan)) { InvalidateAdvice(); return false; }
+            if (state.Plan.Matches(item, settings.Active)) return true;
+            state.Cancel();
+            item.Advice = new SuggestionState { Visible = state.Visible, Notice = "问题或发送范围已变更，请重新预览。" };
+            if (item == selectedReply) { RefreshAdvice(); UpdateHistory(); }
+            return false;
+        }
         private void CheckAdviceProject()
         {
             try
@@ -109,6 +123,7 @@ namespace Huiyi
         private void InvalidateAdvice()
         {
             StopAutomaticAdvice();
+            adviceCache = null;
             foreach (var item in drafts.Values)
             {
                 var state = item.Advice;
@@ -117,6 +132,7 @@ namespace Huiyi
                     Notice = "项目或服务已变更，请重新准备发送预览。" };
             }
             RefreshAdvice();
+            UpdateHistory();
         }
         private void RefreshAutoButton()
         {
@@ -192,17 +208,25 @@ namespace Huiyi
                 }
                 if (action != AdviceAction.Generate)
                 {
+                    if (project != null)
+                    {
+                        MaterialProject cached;
+                        if (adviceCache != null && adviceCache.TryGetTarget(out cached) &&
+                            SuggestionPlan.Stamp(project) == SuggestionPlan.Stamp(cached)) project = cached;
+                        else adviceCache = new WeakReference<MaterialProject>(project);
+                    }
                     var plan = SuggestionPlan.Capture(item, rows, profile, project);
                     await Task.Run(() => plan.Recall(adviceLibrary, project, work.Token,translator.Bank), work.Token);
                     work.Token.ThrowIfCancellationRequested();
                     state.Plan = plan;
                     state.Preview = !automatic;
                 }
-                if (settings.Active != profile || state.Plan == null || !StillCurrent(state.Plan) ||
-                    state.Plan.English != (item.Question.English ?? "") || state.Plan.Chinese != (item.Question.Chinese ?? "") ||
-                    state.Plan.WithContext != item.WithContext)
+                if (state != item.Advice || settings.Active != profile || !ValidateAdvice(item)) return;
+                if (automatic && (item.Answered || item.Points.Length > 0 || item.English.Length > 0))
                 {
-                    InvalidateAdvice();
+                    state.Visible = false;
+                    state.Preview = true;
+                    state.Notice = "已跳过自动建议。需要时可手动生成。";
                     return;
                 }
                 if (action == AdviceAction.Prepare)
@@ -215,7 +239,7 @@ namespace Huiyi
                 if (selectedReply == item) RefreshAdvice();
                 var answer = await state.Plan.Generate(translator, profile, work.Token);
                 work.Token.ThrowIfCancellationRequested();
-                if (!StillCurrent(state.Plan)) { InvalidateAdvice(); return; }
+                if (state != item.Advice || settings.Active != profile || !ValidateAdvice(item)) return;
                 state.Reply = answer;
                 state.Notice = "";
             }
@@ -258,7 +282,7 @@ namespace Huiyi
             send.Content = busy ? "取消" : plan == null ? "重新准备" : answer == null ? "生成建议" : "重新生成";
             send.ToolTip = busy ? "取消本题的建议任务" : plan == null ? "只在本地查找资料" : "发送预览中的内容，会消耗 API 额度";
             var label = Get<TextBlock>("AdviceScope");
-            label.Text = plan == null ? "本地检索" : plan.Provider + "  ·  " + (plan.Project.Length == 0 ? "无项目" : plan.Project);
+            label.Text = plan == null ? "本地检索" : plan.Provider + "  ·  " + (plan.Project.Length == 0 ? "未关联项目" : plan.Project);
             label.ToolTip = label.Text;
             var notice = Get<TextBlock>("AdviceNotice");
             notice.Text = state.Notice;
@@ -272,17 +296,22 @@ namespace Huiyi
             Get<ItemsControl>("AdviceSources").ItemsSource = plan == null ? null : plan.Sources;
             if (plan != null)
             {
+                bool sources = plan.Sources.Any(s => s.Kind != "terminology");
                 Get<TextBlock>("AdviceSending").Text = plan.Provider + " 将收到本题" +
                     (plan.Earlier.Length > 0 ? "、前文 " + plan.Earlier.Length + " 句" : "") +
-                    (plan.Sources.Count == 0 ? "。没有匹配的项目依据，建议先澄清。" : "和下方勾选的片段。可展开核对原文。") +
-                    " 不发送草稿、文件名及原文件。";
-                Get<TextBlock>("AdviceDialogue").Text = String.Join("\n\n", new[] { plan.English, plan.Chinese }
-                    .Concat(plan.Earlier).Where(s => !String.IsNullOrWhiteSpace(s)));
+                    (plan.Sources.Count == 0 ? "" : "及下方勾选的内容") + "。不附草稿、文件名或原文件。" +
+                    (sources ? "展开可核对原文。" : "未找到项目依据，仅建议如何澄清。");
+                Get<TextBlock>("AdviceDialogue").Text = String.Join("\n", new[] { plan.English, plan.Chinese }
+                    .Where(s => !String.IsNullOrWhiteSpace(s))) +
+                    (plan.Earlier.Length == 0 ? "" : "\n\n前文（按发言顺序）\n" + String.Join("\n", plan.Earlier));
             }
             Get<ItemsControl>("AdviceCitations").ItemsSource = answer == null ? null : answer.Evidence;
             if (answer == null) return;
             Get<TextBlock>("AdviceIntent").Text = answer.Intent;
-            Get<TextBlock>("AdviceStatus").Text = answer.Status == "supported" ? "有出处" : answer.Status == "conflict" ? "有冲突" : "先核实";
+            var status = Get<TextBlock>("AdviceStatus");
+            status.Text = answer.Status == "supported" ? "有出处" : answer.Status == "conflict" ? "有冲突" : "先核实";
+            status.ToolTip = answer.Status == "supported" ? "已在发送的片段里找到引用。请对照原文核实含义和适用条件。" :
+                "依据不足或存在分歧，先向对方澄清。";
             Get<TextBlock>("AdviceEnglish").Text = answer.English;
             Get<TextBlock>("AdviceChinese").Text = answer.Chinese;
             Get<TextBlock>("AdviceCaution").Text = answer.Caution;

@@ -1,4 +1,4 @@
-会译可选语音模型的来源与许可
+译席可选语音模型的来源与许可
 
 Whisper small 由 OpenAI 发布，CTranslate2 转换由 SYSTRAN 提供。
 https://github.com/openai/whisper

@@ -4,6 +4,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Input;
 
 namespace Huiyi
 {
@@ -86,6 +87,11 @@ namespace Huiyi
             };
             query.TextChanged+=delegate { if (!binding && Leave()) Filter(null); };
             filter.SelectionChanged+=delegate { if (!binding && Leave()) Filter(null); };
+            Window.PreviewKeyDown+=(s,e)=>{
+                if (Keyboard.Modifiers!=ModifierKeys.Control) return;
+                if (e.Key==Key.F) { e.Handled=true; query.Focus(); query.SelectAll(); }
+                if (e.Key==Key.S && dirty) { e.Handled=true; Try(Save); }
+            };
             Window.Closing+=(s,e)=>{ if (!Leave()) e.Cancel=true; };
             Load(archive==null ? library.ActiveId() : archive.Knowledge.ProjectId,null);
         }

@@ -13,8 +13,9 @@ using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-[assembly: AssemblyTitle("会译")]
-[assembly: AssemblyDescription("会议中文口语翻译和英文实时听译")]
+[assembly: AssemblyTitle("译席")]
+[assembly: AssemblyProduct("译席 LingoSeat")]
+[assembly: AssemblyDescription("口语翻译、会议应答、实时听译与会议记录")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace Huiyi
@@ -80,7 +81,7 @@ namespace Huiyi
             translator.Bank=new TermBank(settings);
             var readModifiers = modifiers ?? (() => Keyboard.Modifiers);
             Window = Assets.Read<Window>("Main.xaml");
-            Window.Title = "会译 " + typeof(MainDesk).Assembly.GetName().Version.ToString(3);
+            Window.Title = "译席 · LingoSeat  " + typeof(MainDesk).Assembly.GetName().Version.ToString(3);
             var mark = Assets.Mark();
             Window.Icon = mark; Get<Image>("Logo").Source = mark;
             var screen = SystemParameters.WorkArea;
@@ -99,6 +100,7 @@ namespace Huiyi
                 if (!Object.ReferenceEquals(e.OriginalSource, scroll)) return;
                 if (e.ExtentHeightChange == 0) follow = scroll.ScrollableHeight - scroll.VerticalOffset < 5;
                 else if (follow) scroll.ScrollToEnd();
+                Get<Button>("JumpLatest").Visibility = Show(!follow && scroll.ScrollableHeight > 0);
             };
             input.TextChanged += delegate { InputChanged(); };
             input.PreviewKeyDown += delegate(object sender, KeyEventArgs e) {
@@ -135,6 +137,7 @@ namespace Huiyi
             InitializeLive(enumerate ?? CoreAudio.Sources);
             InitializeReplies(readModifiers);
             InitializeMaterials();
+            InitializeWorkspace(readModifiers);
             Get<Button>("TermBank").Click += delegate {
                 try
                 {
@@ -173,12 +176,20 @@ namespace Huiyi
         private void InputChanged()
         {
             Get<TextBlock>("InputHint").Visibility = Show(input.Text.Length == 0);
-            translate.IsEnabled = !String.IsNullOrWhiteSpace(input.Text);
+            bool empty = input.Text.Length == 0;
+            bool idle = typed == null;
+            bool examples = idle && empty && spoken.Text.Length == 0;
+            translate.IsEnabled = !String.IsNullOrWhiteSpace(input.Text) && (idle || input.Text.Trim() != submitted);
+            Get<Button>("ClearInput").IsEnabled = !empty || !idle || spoken.Text.Length > 0;
+            Get<Button>("CancelTranslation").Visibility = Show(!idle);
+            Get<ScrollViewer>("Examples").Visibility = Show(examples);
+            Get<TextBlock>("OutputHint").Visibility = Show(!examples && spoken.Text.Length == 0);
         }
         private void Layout()
         {
             var grid = Get<Grid>("Columns");
             bool narrow = LayoutColumns(grid);
+            FitHome();
             bool shortWindow = Window.ActualHeight > 0 && Window.ActualHeight < 600;
             RefreshCounter();
             Get<ScrollViewer>("QuestionScroll").MaxHeight = shortWindow ? 74 : 92;
@@ -186,15 +197,17 @@ namespace Huiyi
             input.Height = shortWindow ? 48 : 84;
             spoken.FontSize = shortWindow ? 21 : 24;
             Get<DockPanel>("WriteHeading").Visibility = Show(!(narrow && shortWindow));
-            Get<Border>("HeaderBar").Padding = shortWindow ? new Thickness(17,6,17,6) : new Thickness(22,15,22,15);
+            Get<Border>("HeaderBar").Padding = Window.ActualWidth < 625 ? new Thickness(9,6,7,6) :
+                shortWindow ? new Thickness(17,6,17,6) : new Thickness(21,12,21,12);
+            Get<Viewbox>("AudioArt").Height = shortWindow ? 54 : 94;
             Get<DockPanel>("LiveToolbar").Margin = shortWindow ? new Thickness(12,5,12,0) : new Thickness(17,12,17,0);
             grid.Margin = shortWindow ? new Thickness(12,8,12,4) : new Thickness(17,12,17,8);
             foreach (var card in cards) card.Padding = new Thickness(shortWindow ? 12 : Window.ActualWidth < 1140 ? 15 : 19);
-            Get<TextBlock>("SourceLabel").Margin = shortWindow ? new Thickness(0,4,0,3) : new Thickness(0,14,0,7);
+            Get<DockPanel>("SourceRow").Margin = shortWindow ? new Thickness(0,4,0,3) : new Thickness(0,14,0,7);
             Get<DockPanel>("SubmitRow").Margin = new Thickness(0, shortWindow ? 5 : 10, 0, 0);
             Get<DockPanel>("OutputRow").Margin = shortWindow ? new Thickness(0,4,0,3) : new Thickness(0,12,0,5);
-            Get<Border>("SpokenBox").Padding = shortWindow ? new Thickness(9,4,9,4) : new Thickness(15,12,15,12);
-            Get<Border>("ReadingBar").Height = shortWindow ? 75 : 84;
+            Get<Border>("SpokenBox").Padding = Window.ActualHeight < 670 ? new Thickness(9,4,9,4) : new Thickness(15,12,15,12);
+            Get<Border>("ReadingBar").Height = shortWindow ? 75 : Math.Max(84, Math.Min(122, Window.ActualHeight - 615));
         }
         private void KeyStatus()
         {
@@ -202,7 +215,7 @@ namespace Huiyi
             bool key = profile.EffectiveKey.Length != 0;
             Get<System.Windows.Shapes.Ellipse>("KeyDot").Fill = key ? Brushes.SeaGreen : Brushes.DarkGoldenrod;
             Get<TextBlock>("Status").Text = settings.LoadNotice.Length > 0 ? settings.LoadNotice :
-                key ? profile.Service + " · API 密钥已配置" : "在「API 设置」中选择服务商，填写自己的 API 密钥。";
+                key ? profile.Service + "  ·  " + profile.Model + "  ·  已配置密钥" : "在「API 设置」中选择服务商，填写自己的 API 密钥。";
             if (!busyListening && rows.Count == 0) ReadyHint();
         }
         private bool EditSettings(string context)
@@ -287,12 +300,12 @@ namespace Huiyi
         {
             string source = input.Text.Trim();
             if (source.Length == 0 || (typed != null && source == submitted) || !EnsureKey("翻译当前输入")) return;
-            if (typed != null) typed.Cancel();
+            ResetTranslation();
             var work = CancellationTokenSource.CreateLinkedTokenSource(shutdown.Token);
             typed = work; submitted = source;
             var hint = Get<TextBlock>("OutputHint");
-            wordGuide.Reset(); copy.IsEnabled = false; hint.Visibility = Visibility.Visible;
-            hint.Text = "正在翻译…"; writeNotice.Text = "";
+            hint.Text = "正在翻译…";
+            InputChanged();
             input.Focus(); input.SelectAll();
             try
             {
@@ -308,10 +321,19 @@ namespace Huiyi
                 if (typed == work && !work.IsCancellationRequested && !closed)
                 {
                     writeNotice.Text = MeetingError.Describe(ex);
-                    hint.Visibility = Show(spoken.Text.Length == 0); hint.Text = "可再次按 Ctrl + Enter";
+                    wordGuide.Reset();
+                    hint.Text = "按 Ctrl + Enter 重试";
                 }
             }
-            finally { if (typed == work) typed = null; work.Dispose(); }
+            finally
+            {
+                if (typed == work)
+                {
+                    typed = null;
+                    if (!closed) InputChanged();
+                }
+                work.Dispose();
+            }
         }
         private async void TranslateCaption(CaptionRow row)
         {
@@ -346,6 +368,7 @@ namespace Huiyi
             Get<TextBlock>("ListenState").Text = state;
             Get<TextBlock>("EmptyTitle").Text = empty;
             Get<TextBlock>("EmptyHint").Text = help;
+            UpdateWelcome();
         }
     }
 }

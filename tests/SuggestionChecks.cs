@@ -89,7 +89,7 @@ namespace Huiyi
                     var context = (CheckBox)w.FindName("WithHistory");
                     Press(button("Listen"));
                     var now = DateTime.UtcNow;
-                    sessions[1].Say("A private earlier sentence.", now);
+                    sessions[1].Say("Let’s go over the timeline.", now);
                     await Until(() => ((ListBox)w.FindName("Captions")).Items.Count == 1, "earlier audio", server);
                     sessions[0].Say(Fixture.English[0], now.AddSeconds(4));
                     await Until(() => picker.Items.Count == 1, "question for advice", server);
@@ -113,7 +113,7 @@ namespace Huiyi
                     await Until(() => server.SuggestionRequests == 1, "manual suggestion", server);
                     string packet = server.LastSuggestion;
                     Must(packet.Contains(Grounding) && packet.Contains(project.Limits) && packet.Contains(Fixture.English[0]) &&
-                        new[] { "A private earlier", "排除资料", "内部成本", "项目代号", project.Name, project.Background,
+                        new[] { "go over the timeline", "排除资料", "内部成本", "项目代号", project.Name, project.Background,
                         "未发送", "翻译草稿", "earlier draft", "进度说明", dir }.All(s => !packet.Contains(s)),
                         "Suggestion sent hidden material or omitted selected sources.");
                     sessions[0].Say(Fixture.English[1], now.AddSeconds(7), "next", "same");
@@ -129,6 +129,17 @@ namespace Huiyi
                     await Task.Delay(70);
                     Must(english.Text == "My earlier draft." && button("AdoptAdvice").IsVisible &&
                         first.Advice.Reply.Evidence.Single().Heading.Contains("第 2 行"), "Lost the draft or the original citation.");
+                    // A separate oral translation and local word lookup must not replace this grounded answer.
+                    var independent = (TextBox)w.FindName("Input");
+                    Must(independent.Text == "独立的翻译草稿", "Suggestion replaced the independent draft.");
+                    independent.Text = "我确认一下，截止日期是周五吗？";
+                    Press(button("Translate"));
+                    await Until(() => button("Copy").IsEnabled, "independent spoken translation", server);
+                    var output = (TextBlock)w.FindName("Spoken");
+                    PointAt(output.Inlines.OfType<System.Windows.Documents.Run>().Single(r => r.Text == "deadline"));
+                    await Until(() => ((TextBlock)w.FindName("ReadingIpa")).Text.Length > 0, "local reading", server);
+                    Must(button("AdoptAdvice").IsVisible && first.Advice.Reply.English == Recommendation &&
+                        server.SuggestionRequests == 1, "Independent translation disrupted the suggestion.");
                     Snap(w, Path.Combine(dir, "advice.png"));
                     w.Width = 450; w.Height = 485;
                     Press(button("AnswerTab"));

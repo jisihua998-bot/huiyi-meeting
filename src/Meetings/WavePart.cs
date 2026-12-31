@@ -128,7 +128,7 @@ namespace Huiyi
                 {
                     if (ReadTag(binaryReader) != "RIFF")
                     {
-                        throw new InvalidDataException("不是有效的会译录音文件。");
+                        throw new InvalidDataException("无法识别录音格式。请检查录音文件是否完整。");
                     }
                     binaryReader.ReadUInt32();
                     if (ReadTag(binaryReader) != "WAVE")

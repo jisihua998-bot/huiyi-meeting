@@ -31,6 +31,7 @@ namespace Huiyi
         private Run active;
         private string termHint="";
         private bool waitingForHover;
+        private Provider sentenceProvider;
         internal string Sentence { get; private set; }
 
         internal WordGuide(Window window, Preferences settings, Translator translator)
@@ -55,6 +56,15 @@ namespace Huiyi
             waitingForHover = false;
             if (work != null) work.Cancel();
         }
+        internal void CancelLookup()
+        {
+            if (pending == null) return;
+            Cancel();
+            if (active != null) active.ClearValue(TextElement.BackgroundProperty);
+            active = null;
+            details.Visibility = Visibility.Collapsed;
+            prompt.Visibility = Visibility.Visible;
+        }
         internal void Reset()
         {
             Cancel();
@@ -70,6 +80,7 @@ namespace Huiyi
         {
             Reset();
             Sentence = sentence;
+            sentenceProvider = settings.Selected;
             int cursor = 0;
             foreach (Match match in Words.Matches(sentence))
             {
@@ -147,6 +158,11 @@ namespace Huiyi
                 if (options.Length == 1) result = AmericanSounds.Decode(options[0]);
                 else
                 {
+                    if (!click && sentenceProvider != profile.Service)
+                    {
+                        Message("服务已切换。点击单词可将附近英文发给 " + profile.Service + " 查读音。");
+                        return;
+                    }
                     if (!click) await Task.Delay(320, work.Token);
                     if (pending != work) return;
                     waitingForHover = false;

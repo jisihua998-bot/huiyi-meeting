@@ -36,6 +36,7 @@ namespace Huiyi
                 var item = selectedReply;
                 if (item == null || item.Work != null) return;
                 item.Answered = !item.Answered;
+                if (item.Answered && item.Advice.Automatic) item.Advice.Cancel();
                 RefreshPicker();
                 if (item.Answered) SelectReply(questions.FirstOrDefault(q => !q.Answered) ?? item);
                 else UpdateReplyActions();
@@ -97,9 +98,18 @@ namespace Huiyi
                 catch (ExternalException) { selectedReply.Notice = "剪贴板忙，请重试。"; }
                 UpdateReplyActions();
             };
+            // Cancel old-profile streams before they can replace an answer typed under a new profile.
+            settings.Changed += CancelReplyWork;
+            Window.Closed += delegate { settings.Changed -= CancelReplyWork; };
             rows.CollectionChanged += FollowQuestions;
             InitializeAdvice();
             StartReplyRun();
+        }
+
+        private void CancelReplyWork()
+        {
+            foreach (var draft in drafts.Values.ToArray())
+                if (draft.Work != null) draft.Work.Cancel();
         }
 
         private void StartReplyRun()
@@ -122,11 +132,11 @@ namespace Huiyi
         private void DisplayReplies(bool show)
         {
             keepReview = !show;
-            Get<Grid>("Focus0").Visibility = Get<Grid>("Focus1").Visibility = Show(!show);
             Get<Grid>("ReplyPanel").Visibility = Show(show);
-            Get<Button>("ShowReview").Background = show ? Brushes.Transparent : Brushes.Honeydew;
-            Get<Button>("ShowQuestions").Background = show ? Brushes.Honeydew : Brushes.Transparent;
+            Get<Button>("ShowReview").Background = show ? Brushes.Transparent : (Brush)Window.FindResource("Soft");
+            Get<Button>("ShowQuestions").Background = show ? (Brush)Window.FindResource("Soft") : Brushes.Transparent;
             RefreshCounter();
+            UpdateWelcome();
         }
         private void RefreshCounter()
         {
@@ -180,7 +190,7 @@ namespace Huiyi
             if (manual)
             {
                 SelectPanel(1, true);
-                points.Focus();
+                if (!item.Advice.Visible) points.Focus();
             }
         }
 
@@ -224,6 +234,8 @@ namespace Huiyi
             var toggle = Get<CheckBox>("WithHistory");
             toggle.Content = any ? "带上前文（" + earlier.Count + "）" : "暂无可用前文";
             toggle.IsChecked = any && selectedReply.WithContext;
+            toggle.ToolTip = any ? "整理回答或请求建议时带上这些发言。缩短和委婉改写只用当前英文及匹配术语。" :
+                "仅使用本轮已允许带入的完整英文发言。";
             toggle.IsEnabled = any && selectedReply.Work == null && selectedReply.Advice.Work == null;
             Get<Button>("ShowHistory").IsEnabled = any;
             Get<Button>("ShowHistory").Content = readingHistory ? "回到问题" : "查看前文";
@@ -280,10 +292,11 @@ namespace Huiyi
                         if (item.Work == work && !work.IsCancellationRequested) SetReplyText(item, partial);
                     }), work.Token);
                 work.Token.ThrowIfCancellationRequested();
+                if (profile != settings.Active) throw new MeetingError("服务已切换，已保留原来的回答。");
                 item.Previous = before;
-                item.RestoreBlank = false;
+                item.RestoreBlank = before.Length == 0;
                 SetReplyText(item, result);
-                item.Notice = "已整理，可直接编辑";
+                item.Notice = compose ? "已整理，可编辑或还原" : "已改写，可还原";
                 if (selectedReply == item && wording.IsVisible)
                 {
                     // On a short display, reveal the result without moving focus or

@@ -25,6 +25,7 @@ namespace Huiyi
 
         public async Task RunAsync(string key, AudioSource source, Action ready, Action<double> meter, Action<TurnEvent> publish)
         {
+            abort.Token.ThrowIfCancellationRequested();
             using (var segments = new BlockingCollection<byte[]>(8))
             {
                 var producer = Task.Factory.StartNew(delegate {
@@ -47,21 +48,24 @@ namespace Huiyi
                         string previous = "";
                         foreach (byte[] segment in segments.GetConsumingEnumerable(abort.Token))
                         {
+                            abort.Token.ThrowIfCancellationRequested();
                             string id = "segment-" + (++number);
                             publish(new TurnEvent { Kind = "order", Id = id, Previous = previous });
                             try
                             {
                                 string text = await recognize(key, segment, abort.Token).ConfigureAwait(false);
+                                abort.Token.ThrowIfCancellationRequested();
                                 publish(new TurnEvent { Kind = "final", Id = id, Text = text });
                                 consecutiveFailures = 0;
                             }
                             catch (Exception ex)
                             {
+                                abort.Token.ThrowIfCancellationRequested();
                                 publish(new TurnEvent { Kind = "failed", Id = id, Text = MeetingError.Describe(ex) });
                                 var error = ex as MeetingError;
                                 bool transient = ex is HttpRequestException || ex is IOException || ex is OperationCanceledException ||
                                     (error != null && (error.Status == 408 || error.Status == 429 || error.Status >= 500));
-                                if (abort.IsCancellationRequested || !transient || ++consecutiveFailures >= 3) throw;
+                                if (!transient || ++consecutiveFailures >= 3) throw;
                             }
                             previous = id;
                         }

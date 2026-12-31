@@ -72,6 +72,13 @@ namespace Huiyi
             Get<Button>("CancelName").Click += delegate { Edit(false); };
             Get<Button>("SaveName").Click += async delegate { await Rename(); };
             Window.PreviewKeyDown += async (s,e) => {
+                if (!editing && e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
+                {
+                    e.Handled = true;
+                    query.Focus();
+                    query.SelectAll();
+                    return;
+                }
                 if (editing && e.Key == Key.Escape) { e.Handled = true; Edit(false); }
                 if (editing && e.Key == Key.Enter) { e.Handled = true; await Rename(); }
             };
@@ -229,7 +236,7 @@ namespace Huiyi
                     var folder = MeetingLibraries.CheckLibrary(single ? Path.GetDirectoryName(path) : path);
                     var entries = MeetingArchive.List(folder);
                     var found = entries.FirstOrDefault(e => !single || MeetingLibraries.Same(e.Folder, path));
-                    if (found == null) throw new MeetingError("未找到会译会议。请选择包含 meeting.json 的会议目录或它的上一级。");
+                    if (found == null) throw new MeetingError("未找到会议记录。请选择包含 meeting.json 的会议目录或它的上一级。");
                     MeetingLibraries.Remember(library, folder);
                     return found.Folder;
                 });

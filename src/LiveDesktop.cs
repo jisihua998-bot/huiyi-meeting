@@ -78,6 +78,7 @@ namespace Huiyi
             busyListening = true; stopRequested = false;
             Get<Button>("MeetingConfig").IsEnabled = false;
             listen.Content = "停止听译"; listenNotice.Text = "";
+            listen.BorderBrush = listen.Background = System.Windows.Media.Brushes.Firebrick;
             listeningService = local ? "本地 Whisper" : profile.Service.ToString();
             ClearFocus();
             StartReplyRun();
@@ -114,6 +115,8 @@ namespace Huiyi
                 {
                     Get<Button>("MeetingConfig").IsEnabled = true;
                     listen.IsEnabled = true; listen.Content = "开始听译";
+                    listen.ClearValue(Control.BackgroundProperty);
+                    listen.ClearValue(Control.BorderBrushProperty);
                     ShowInputs();
                     SetListeningState("已停止", "听译已停止", "点击「开始听译」即可继续。");
                     if (listenNotice.Text.Length > 0)

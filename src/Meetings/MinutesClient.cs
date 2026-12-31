@@ -26,18 +26,31 @@ namespace Huiyi
             return await GenerateReviewedAsync(archive, profile, progress, token).ConfigureAwait(false);
         }
 
-        internal async Task<MeetingMinutes> GenerateReviewedAsync(MeetingArchive archive, ApiProfile profile, Action<string> progress, CancellationToken token)
+        internal Task<MeetingMinutes> GenerateReviewedAsync(MeetingArchive archive, ApiProfile profile, Action<string> progress, CancellationToken token)
+        {
+            // Full-text material lookup and revalidation of cached chapters can be CPU-bound, even offline.
+            return Task.Run(()=>ComposeAsync(archive,profile,progress,token),token);
+        }
+
+        private async Task<MeetingMinutes> ComposeAsync(MeetingArchive archive, ApiProfile profile, Action<string> progress, CancellationToken token)
         {
             profile = profile.ForMeeting();
             var transcript = archive.Transcript;
             if (transcript == null || transcript.Proof == null || transcript.Proof.Glossary != archive.ReadGlossary())
                 throw new MeetingError("请先按本场术语表校对逐字稿。");
             var pending = transcript.PendingTerms().ToLookup(f => f.Id, f => f.Heard);
+            // Keep accepted guesses usable as spellings, without turning a guess into a new fact.
+            var tentative=(transcript.Proof.Findings ?? new List<TermFinding>())
+                .Where(f=>f.Applied && !f.Manual && !String.IsNullOrEmpty(f.Term) &&
+                    (f.Evidence=="模型推荐，非人工确认" || f.Reason=="沿用推荐写法" ||
+                     (f.FromBank && f.Reason=="术语库 · "+BankTerm.Levels[(int)TermLevel.Suggested]) ||
+                     (f.Reason ?? "").StartsWith("自动采用推荐写法",StringComparison.Ordinal)))
+                .ToLookup(f=>f.Id, f=>f.Term);
             var names = transcript.Speakers.ToDictionary(s => s.Id, s => s.Label);
             var byId = transcript.Turns.ToDictionary(t => t.Id);
             string title = archive.Manifest.Title;
             string cache = Path.Combine(archive.Folder, "纪要分段");
-            string all = Original(title, transcript.Turns, names, pending);
+            string all = Original(title, transcript.Turns, names, pending, tentative);
             var knowledge=archive.Knowledge;
             if (knowledge!=null) knowledge.Check();
             Func<IEnumerable<MeetingTurn>,int,MeetingMaterialContext> select=(turns,limit)=>knowledge==null ? null :
@@ -55,7 +68,7 @@ namespace Huiyi
                 {
                     var batch = batches[i];
                     string position = "提取要点 " + (i+1) + " / " + batches.Count;
-                    var chapter = await Request(cache, profile, MinutesPrompts.Chapter, Original(title, batch, names, pending),
+                    var chapter = await Request(cache, profile, MinutesPrompts.Chapter, Original(title, batch, names, pending, tentative),
                         batch.Select(t => t.Id), position, progress, token, materials:select(batch,4)).ConfigureAwait(false);
                     drafts.Add(chapter);
                     chapterItems.AddRange(chapter.Items);
@@ -63,22 +76,27 @@ namespace Huiyi
                 // Merge adjacent chapters until one whole-meeting result is left; never publish concatenated drafts.
                 do
                 {
+                    token.ThrowIfCancellationRequested();
+                    // Skip empty chapters and carry a lone remainder forward without a redundant API round trip.
+                    drafts=drafts.Where(d=>d.Items.Count>0).ToList();
+                    if (drafts.Count<=1) break;
                     var next = new List<MinutesOutline>();
                     bool final = drafts.Count <= 4;
                     for (int i = 0; i < drafts.Count; i += 4)
                     {
+                        if (i+1==drafts.Count) { next.Add(drafts[i]); continue; }
                         var notes = drafts.Skip(i).Take(4).SelectMany(d => d.Items).ToList();
-                        if (notes.Count == 0) { next.Add(new MinutesOutline()); continue; }
                         var ids = notes.SelectMany(note => note.Sources).Distinct().OrderBy(id => byId[id].StartMs).ToList();
-                        string input = Json.Encode(new {meeting = title, notes = notes,
-                            evidence = ids.Select(id => new {id, speaker=names[byId[id].Speaker], text=byId[id].Text, pending=pending[id].Distinct().ToArray()}).ToArray()});
+                        string input = Json.Encode(new {meeting = title, notes = notes.Select(ForReview).ToArray(),
+                            evidence = ids.Select(id => new {id, speaker=names[byId[id].Speaker], text=byId[id].Text,
+                                pending=pending[id].Distinct().ToArray(), recommended=Recommended(byId[id],tentative)}).ToArray()});
                         string task = MinutesPrompts.Consolidate + (final ? "写全场纪要。" : "写这些相邻部分的综合纪要。");
                         next.Add(await Request(cache, profile, task, input, ids, final ? "全场归纳" : "合并相邻议题",
                             progress, token, materials:select(ids.Select(id=>byId[id]),4)).ConfigureAwait(false));
                     }
                     drafts = next;
                 } while (drafts.Count > 1);
-                draft = drafts[0];
+                draft = drafts.FirstOrDefault() ?? new MinutesOutline();
             }
             if (draft.Items.Count > 0 || chapterItems.Count > 0)
             {
@@ -92,13 +110,16 @@ namespace Huiyi
                     if (extracted.Contains(transcript.Turns[i].Id)) nearby.Add(i);
                 }
                 var support = nearby.Select(i => transcript.Turns[i]).ToList();
-                string original = all.Length <= wholeLimit ? all : Original(title, support, names, pending);
+                string original = all.Length <= wholeLimit ? all : Original(title, support, names, pending, tentative);
                 var ids = all.Length <= wholeLimit ? (IEnumerable<string>)byId.Keys : support.Select(t => t.Id);
                 var coverage = chapterItems.Select(i => new {section=i.Section, label=i.Label, sources=i.Sources}).ToArray();
-                string auditInput = Json.Encode(new {draft, coverage, original});
+                string auditInput = Json.Encode(new {draft=new {title=draft.Title,overview=draft.Overview,items=draft.Items.Select(ForReview).ToArray()}, coverage, original});
                 var links=select(all.Length<=wholeLimit ? transcript.Turns : support,10);
                 draft = await Request(cache, profile, MinutesPrompts.Audit, auditInput, ids, "核对纪要结论与出处", progress, token, true, pending,links,byId).ConfigureAwait(false);
             }
+            token.ThrowIfCancellationRequested();
+            if (archive.Transcript!=transcript || transcript.Proof.Glossary!=archive.ReadGlossary())
+                throw new MeetingError("生成期间逐字稿或术语参考已变化，请使用当前校对稿重新生成。");
             if (knowledge!=null) knowledge.Check();
             return new MeetingMinutes {Provider=profile.Service == Provider.DeepSeek ? "DeepSeek" : "GPT", Model=profile.Model,
                 Generated=DateTimeOffset.Now.ToString("o"), TranscriptRevision=transcript.Revision, FromReviewedDraft=true,
@@ -107,7 +128,21 @@ namespace Huiyi
                 KnowledgeStamp=knowledge==null ? "" : knowledge.Stamp};
         }
 
-        private static string Original(string title, IEnumerable<MeetingTurn> turns, Dictionary<string,string> names, ILookup<string,string> pending)
+        // Use the same field names for input and output. No local rendered documents belong in review requests.
+        private static object ForReview(MinuteItem i)
+        {
+            return new {section=i.Section, subsection=i.Subsection, label=i.Label, category=i.Category, text=i.Text,
+                owner=i.Owner, due=i.Due, sources=i.Sources};
+        }
+
+        private static string[] Recommended(MeetingTurn turn,ILookup<string,string> tentative)
+        {
+            if (turn.ManuallyConfirmed) return new string[0];
+            return tentative[turn.Id].Where(t=>TermBank.Locate(turn.Text,t)>=0).Distinct().ToArray();
+        }
+
+        private static string Original(string title, IEnumerable<MeetingTurn> turns, Dictionary<string,string> names, ILookup<string,string> pending,
+            ILookup<string,string> tentative)
         {
             var input = new StringBuilder().AppendLine(title);
             string speaker = null;
@@ -115,6 +150,8 @@ namespace Huiyi
             {
                 if (speaker != turn.Speaker) { speaker = turn.Speaker; input.Append("发言来源 ").AppendLine(names[speaker]); }
                 input.Append(turn.Id).Append(' ').AppendLine(turn.Text.Replace('\r',' ').Replace('\n',' '));
+                var hints=Recommended(turn,tentative);
+                if (hints.Length>0) input.Append("  推荐写法（仅供措辞） ").AppendLine(String.Join("、",hints));
                 if (pending.Contains(turn.Id)) input.Append("  术语校对标记（待回听，勿作已确认事实） ").AppendLine(String.Join("、", pending[turn.Id].Distinct()));
             }
             return input.ToString();
@@ -152,20 +189,27 @@ namespace Huiyi
                 if (notes) instructions+=DocumentNote.Prompt;
             }
             Func<string,MinutesOutline> verify=raw=>{
-                var outline=Checked(raw,allowed,audit,pending);
-                if (notes) outline.SkippedNotes=DocumentNote.Attach(Field(MeetingFiles.ResponseDocument(raw),"material_notes"),outline.Items,materials,turns);
+                var doc=MeetingFiles.ResponseDocument(raw);
+                var outline=Checked(doc,allowed,audit,pending);
+                if (notes) outline.SkippedNotes=DocumentNote.Attach(Field(doc,"material_notes"),outline.Items,materials,turns);
                 return outline;
             };
             string hash = MeetingFiles.Digest(Json.Encode(new[]{"topic-outline-v2", instructions, profile.Service.ToString(), profile.Model, input}));
             string path = Path.Combine(cache, hash + ".json");
             if (File.Exists(path))
             {
-                try { return verify(File.ReadAllText(path, Encoding.UTF8)); }
+                try
+                {
+                    var cached=verify(File.ReadAllText(path, Encoding.UTF8));
+                    progress("已复用本地结果 · "+stage);
+                    return cached;
+                }
                 catch (InvalidDataException) { }
             }
             string correction = "";
             for (int attempt=0; ; attempt++)
             {
+                token.ThrowIfCancellationRequested();
                 progress((attempt == 0 ? "正在" : "正在校正") + stage);
                 string reply = await api.SendAsync(profile, instructions + correction, input, null, token,
                     audit ? "meeting_minutes_review" : "meeting_minutes", Schema(audit,notes), 600, "high").ConfigureAwait(false);
@@ -184,9 +228,8 @@ namespace Huiyi
             }
         }
 
-        private static MinutesOutline Checked(string reply, HashSet<string> allowed, bool audit, ILookup<string,string> pending)
+        private static MinutesOutline Checked(object doc, HashSet<string> allowed, bool audit, ILookup<string,string> pending)
         {
-            object doc = MeetingFiles.ResponseDocument(reply);
             var items = Parse(doc, allowed);
             var draft = new MinutesOutline {Title = TextField(doc,"title"), Overview = TextField(doc,"overview"), Items = items};
             if (items.Count > 0 && (draft.Title.Length == 0 || draft.Overview.Length == 0))

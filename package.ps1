@@ -30,9 +30,9 @@ function Write-PackageZip([string] $folder, [string] $zipPath) {
 }
 try {
     if ($SourceOnly) {
-        $final = Join-Path $destination ("会译-$version-开发包.zip")
+        $final = Join-Path $destination ("译席-$version-开发包.zip")
         if (Test-Path -LiteralPath $final) { throw 'Output exists. Choose a new output directory.' }
-        $prefix = "会译-$version-开发包"
+        $prefix = "译席-$version-开发包"
         $srcdir = Join-Path $work $prefix
         $snapshot = Join-Path $work 'source.zip'
         $tag = "v$version"
@@ -42,7 +42,7 @@ try {
         git -C $PSScriptRoot archive --format=zip "--output=$snapshot" $tag
         if ($LASTEXITCODE -ne 0) { throw 'Source archive failed.' }
         [IO.Compression.ZipFile]::ExtractToDirectory($snapshot, $srcdir, [Text.Encoding]::UTF8)
-        $bundle = Join-Path $srcdir '会译历史.bundle'
+        $bundle = Join-Path $srcdir '译席历史.bundle'
         git -C $PSScriptRoot bundle create $bundle refs/heads/main --tags
         if ($LASTEXITCODE -ne 0) { throw 'History export failed.' }
         git -C $PSScriptRoot bundle verify $bundle
@@ -53,12 +53,12 @@ try {
         Get-Item -LiteralPath $final
         return
     }
-    $label = "会译-$version-迁移包"
+    $label = "译席-$version-迁移包"
     $finalFolder = Join-Path $destination $label
-    $finalZip = Join-Path $destination ("会译-$version-Windows-x64-迁移包.zip")
+    $finalZip = Join-Path $destination ("译席-$version-Windows-x64-迁移包.zip")
     if ((Test-Path -LiteralPath $finalFolder) -or (Test-Path -LiteralPath $finalZip)) { throw 'Output exists. Choose a new output directory.' }
     $stage = Join-Path $work $label
-    $bin = Join-Path $stage ("会译-$version")
+    $bin = Join-Path $stage ("译席-$version")
     [void][IO.Directory]::CreateDirectory($bin)
     $source = (Resolve-Path -LiteralPath $EnginePackage).Path
     $archive = [IO.Compression.ZipFile]::OpenRead($source)
@@ -80,20 +80,20 @@ try {
     }
     & (Join-Path $PSScriptRoot 'build.ps1') -OutputDirectory $bin
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot '使用说明.md') -Destination $stage
-    $exeHash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $bin '会译.exe')).Hash
+    $exeHash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $bin '译席.exe')).Hash
     $history = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '版本记录.md'))
     $row = '(?m)^(?<row>\|[^\r\n]*?\| \x60v' + [regex]::Escape($version) + '\x60 \|[^\r\n|]*\|) [^|\r\n]* \|(?=\r?$)'
     if ([regex]::Matches($history,$row).Count -ne 1) { throw 'Missing unique release entry in version history.' }
     $history = [regex]::Replace($history,$row,('${row} ' + [char]96 + $exeHash.Substring(0,16) + [char]96 + ' |'))
     [IO.File]::WriteAllText((Join-Path $stage '版本记录.md'), $history, [Text.UTF8Encoding]::new($false))
     $guide = @(
-        "会译 $version · Windows x64", '',
-        "完整解压，双击「会译-$version」目录里的「会译.exe」。",
+        "译席 $version · Windows x64", '',
+        "完整解压，双击「译席-$version」目录里的「译席.exe」。",
         '点「会议记录」可录音或导入手机文件。录音按钮下方显示录音时长。',
         '将手机录音复制到 Windows 后，点「导入手机录音…」选择文件。选好 OpenAI 或 DeepSeek，在「会后纪要」中点「从录音生成纪要」。',
-        '会译先保存原始逐字稿，再校对专业用词，最后从校对稿生成纪要。要先核对术语，可在「逐字稿」页点「校对专业用词」、回听并保存。',
+        '译席先保存原始逐字稿，再校对专业用词，最后从校对稿生成纪要。要先核对术语，可在「逐字稿」页点「校对专业用词」、回听并保存。',
         '旧会议可从历史记录打开，也可点「打开旧目录…」选 meeting.json。已有逐字稿时点「从逐字稿生成」。',
-        '会译使用本机保存的服务商设置。在另一台电脑上请重新配置密钥。完整离线引擎已随包附带。',
+        '译席使用本机保存的服务商设置。在另一台电脑上请重新配置密钥。完整离线引擎已随包附带。',
         '每场会议和每个导入录音各有独立目录。在「会后纪要」点「打开稿件」可找到原稿、校对稿、术语校对记录和纪要。迁移时复制整场目录。')
     [IO.File]::WriteAllLines((Join-Path $stage '打开方法.txt'),$guide,[Text.UTF8Encoding]::new($true))
     $zip = Join-Path $work 'application.zip'

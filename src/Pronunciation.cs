@@ -108,7 +108,7 @@ namespace Huiyi
         internal static WordReading Decode(string sequence)
         {
             if (String.IsNullOrWhiteSpace(sequence) || sequence.Length > 420) return null;
-            var phones = sequence.ToUpperInvariant().Split(new[]{' '}, StringSplitOptions.RemoveEmptyEntries);
+            var phones = sequence.ToUpperInvariant().Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
             var vowels = new List<int>();
             for (int i = 0; i < phones.Length; i++)
             {
@@ -163,7 +163,7 @@ namespace Huiyi
             "V IY1", "D AH1 B AH0 L Y UW0", "EH1 K S", "W AY1", "Z IY1"
         };
         private static readonly HashSet<string> CommonInitialisms = new HashSet<string>(
-            "AI API CPU EU FAQ FBI GDP GPS GPU HR HTML HTTP HTTPS IP IT PDF QA RFP ROI UK URL US USA USB UV VPN XML".Split(' '));
+            "AI API ASR CPU DPI EU FAQ FBI GDP GPS GPU HR HTML HTTP HTTPS IP IPA IT LLM NLP OCR OEM PDF PPT QA RFP ROI SSL TCP TTS UI UK URL US USA USB UV UX VPN VR XML".Split(' '));
         private PronouncingDictionary()
         {
             using (var source = typeof(PronouncingDictionary).Assembly.GetManifestResourceStream("cmudict.dict.gz"))

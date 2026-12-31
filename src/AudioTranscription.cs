@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -19,7 +18,9 @@ namespace Huiyi
         internal static byte[] Wave(MemoryStream pcm)
         {
             int length = checked((int)pcm.Length);
-            using (var wave = new MemoryStream(length + 44))
+            // Write the WAV header and PCM directly into the byte[] used by the request.
+            var payload=new byte[checked(length+44)];
+            using (var wave = new MemoryStream(payload))
             using (var writer = new BinaryWriter(wave))
             {
                 writer.Write(Encoding.ASCII.GetBytes("RIFF")); writer.Write(length + 36);
@@ -27,13 +28,14 @@ namespace Huiyi
                 writer.Write((short)1); writer.Write((short)1); writer.Write(24000); writer.Write(48000);
                 writer.Write((short)2); writer.Write((short)16);
                 writer.Write(Encoding.ASCII.GetBytes("data")); writer.Write(length);
-                writer.Write(pcm.GetBuffer(), 0, length);
-                return wave.ToArray();
+                pcm.WriteTo(wave);
+                return payload;
             }
         }
 
         internal static Task<string> MeetingAsync(HttpClient client, ApiProfile profile, byte[] wave, CancellationToken token)
         {
+            if (token.IsCancellationRequested) return Task.FromCanceled<string>(token);
             var endpoint = profile.Service == Provider.OpenAI ? OpenAIEndpoint : DeepSeekEndpoint;
             return SendAsync(client, endpoint, profile.Service, profile.EffectiveKey, wave, 180, token);
         }
@@ -41,6 +43,8 @@ namespace Huiyi
         internal static async Task<string> SendAsync(HttpClient client, Uri endpoint, Provider service, string key,
             byte[] wave, int timeoutSeconds, CancellationToken token)
         {
+            token.ThrowIfCancellationRequested();
+            if (String.IsNullOrWhiteSpace(key)) throw new MeetingError("请在 API 设置中填写 "+service+" 密钥。");
             using (var limit = CancellationTokenSource.CreateLinkedTokenSource(token))
             using (var request = new HttpRequestMessage(HttpMethod.Post, endpoint))
             {
@@ -52,19 +56,24 @@ namespace Huiyi
                 file.Headers.ContentType = new MediaTypeHeaderValue("audio/wav");
                 form.Add(file, "file", "segment.wav");
                 if (service == Provider.OpenAI) form.Add(new StringContent(OpenAIFileModel), "model");
-                using (var response = await client.SendAsync(request, limit.Token).ConfigureAwait(false))
+                var cancel=limit.Token;
+                using (var response = await client.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,cancel).ConfigureAwait(false))
+                using (cancel.Register(response.Dispose))
                 {
-                    var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-                    Dictionary<string,object> data = null;
-                    try { data = Json.Read(body); }
-                    catch (ArgumentException) { }
-                    catch (InvalidOperationException) { }
-                    if (!response.IsSuccessStatusCode)
-                        throw MeetingError.Api((int)response.StatusCode, Json.Str(Json.Obj(data,"error"),"code"));
-                    object text;
-                    if (data == null || !data.TryGetValue("text", out text) || !(text is string))
-                        throw new MeetingError(service + " 未返回可读取的转写文本。");
-                    return ((string)text).Trim();
+                    try
+                    {
+                        cancel.ThrowIfCancellationRequested();
+                        if (!response.IsSuccessStatusCode)
+                            throw await Translator.ReadError(response,cancel).ConfigureAwait(false);
+                        var data=MeetingError.Parse(await Translator.ReadBody(response.Content,cancel,Translator.MaxResponse).ConfigureAwait(false));
+                        cancel.ThrowIfCancellationRequested();
+                        if (Json.Obj(data,"error")!=null) throw MeetingError.Api(0,MeetingError.Code(data));
+                        object text;
+                        if (data==null || !data.TryGetValue("text",out text) || !(text is string))
+                            throw new MeetingError(service+" 未返回可读取的转写文本。");
+                        return ((string)text).Trim();
+                    }
+                    catch (Exception) { cancel.ThrowIfCancellationRequested(); throw; }
                 }
             }
         }

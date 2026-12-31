@@ -107,13 +107,13 @@ namespace Huiyi
             catch (ArgumentException) { }
             var product = Directory.GetParent(library);
             // Windows extraction can leave one extra enclosing directory around a migration bundle.
-            if (product != null && product.Parent != null && product.Name.StartsWith("会译-", StringComparison.Ordinal))
+            if (product != null && product.Parent != null && MeetingFiles.IsBundleName(product.Name))
             {
                 var home = product.Parent;
                 if (home.Parent != null && home.Name.Replace("-Windows-x64-迁移包","-迁移包") == product.Name)
                     home = home.Parent;
                 DirectoryInfo[] siblings;
-                try { siblings = home.GetDirectories("会译-*-迁移包"); }
+                try { siblings = home.GetDirectories("会译-*-迁移包").Concat(home.GetDirectories("译席-*-迁移包")).ToArray(); }
                 catch (IOException) { siblings = new DirectoryInfo[0]; }
                 catch (UnauthorizedAccessException) { siblings = new DirectoryInfo[0]; }
                 foreach (var sibling in siblings)
