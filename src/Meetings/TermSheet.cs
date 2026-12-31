@@ -73,9 +73,9 @@ namespace Huiyi
             foreach (var row in table.Rows) Observe(row);
             Filter();
             Get<TextBlock>("ContextHelp").Visibility=terms.SelectedItem==null ? Visibility.Visible : Visibility.Collapsed;
-            Get<Button>("Update").IsEnabled=table.HasSaved;
+            Get<Button>("Update").IsEnabled=table.HasSaved && table.PendingCount>0;
             Hint();
-            Message("右栏留空不修改。先保存对照表，再点「更新逐字稿」。原始逐字稿始终保留。");
+            Message("右栏已预填，可直接改。点「AI 提取术语」让模型结合上下文推测。保存后再更新逐字稿。");
         }
 
         internal static void OpenReferences(MeetingArchive archive)
@@ -86,7 +86,7 @@ namespace Huiyi
 
         private void Hint()
         {
-            Get<TextBlock>("Hint").Text=settings.Selected+" 提取会使用原稿、上版对应段落、匹配词及关联资料片段。改法默认记入术语库，可选仅改本场。";
+            Get<TextBlock>("Hint").Text=settings.Selected+" 使用原稿、上版对应段落、匹配词及关联资料片段推测写法。更新时可选「仅改本场」。";
         }
 
         private void Observe(TermRow row)
@@ -139,10 +139,10 @@ namespace Huiyi
             try
             {
                 table.Save();
-                var filled=table.Rows.Where(r=>!String.IsNullOrWhiteSpace(r.Correction)).ToList();
-                int places=filled.Sum(r=>r.Hits.Count(h=>h.Editable && h.Use));
+                int places=table.PendingCount;
                 Get<Button>("Update").IsEnabled=places>0;
-                Message("已保存对照表，逐字稿未改动。已填写 "+filled.Count+" 个词，选中 "+places+" 处，包含筛选隐藏的行。");
+                Message(places>0 ? "对照表已保存。点「更新逐字稿」将修改 "+places+" 处，含筛选隐藏的行。" :
+                    "对照表已保存。勾选位置的写法与现稿一致，无需更新。");
                 return true;
             }
             catch (Exception ex) { Message(ex.Message,true); return false; }
@@ -180,20 +180,25 @@ namespace Huiyi
             try
             {
                 var progress=new Progress<string>(s=>{if (work==current) Message(s);});
-                var result=await client.CandidatesAsync(archive,settings.Active,((IProgress<string>)progress).Report,current.Token);
+                var requested=table.Rows.Where(r=>r.Automatic && !r.HasAppliedSpelling).Select(r=>r.Heard).ToArray();
+                var result=await client.RecommendationsAsync(archive,settings.Active,((IProgress<string>)progress).Report,current.Token,requested);
                 current.Token.ThrowIfCancellationRequested();
-                int added=0;
+                int added=0, revised=0;
                 TermRow first=null;
                 foreach (var term in result)
                 {
-                    var row=table.Add(term);
+                    var row=table.Add(term.Heard);
+                    bool isNew=row!=null;
+                    if (isNew) { Observe(row); added++; }
+                    else row=table.Rows.FirstOrDefault(r=>r.Heard==term.Heard);
                     if (row==null) continue;
-                    Observe(row); added++;
-                    if (first==null) first=row;
+                    bool changed=table.Recommend(row,term.Term);
+                    if (!isNew && changed) revised++;
+                    if (first==null && (isNew || changed)) first=row;
                 }
-                if (added>0) { ready=false; search.Clear(); Filter(first); }
-                Message(added>0 ? "已新增 "+added+" 个候选词。请填写正确写法并保存，未填写的词保持不变。" :
-                    "本轮没有新增候选词。可在上方输入原稿中遗漏的词。");
+                if (first!=null) { ready=false; search.Clear(); Filter(first); }
+                Message(first!=null ? "新增 "+added+" 个词，更新 "+revised+" 个已有推荐。右栏可以直接修改，保存后再更新逐字稿。" :
+                    "本轮没有新增或变更的推荐。可在搜索框补充原词。");
             }
             catch (OperationCanceledException) { Message("已取消提取，原有对照表未变。"); }
             catch (Exception ex) { Message(MeetingError.Describe(ex),true); }

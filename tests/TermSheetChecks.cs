@@ -49,10 +49,10 @@ namespace Huiyi
                     if (Extractions==1) Must(previous.Count==0, "Invented a previous version.");
                     else Must(previous.Any(p=>Json.Str(p,"text").Contains("爱立信")),"Candidate extraction lost the last edited draft.");
                     return MeetingResponse(Json.Encode(new {candidates=new[]{
-                        new {id="T000001",heard="爱立新"},new {id="T000002",heard="爱立新"},
-                        new {id="T000001",heard="王明"},new {id="T000001",heard="S E P"},
-                        new {id="T000002",heard="AT"},new {id="T000002",heard="凭空捏造"},
-                        new {id="T000003",heard="法兰德"}
+                        new {id="T000001",heard="爱立新",term="爱立芯"},new {id="T000002",heard="爱立新",term="爱立芯"},
+                        new {id="T000001",heard="王明",term="王明"},new {id="T000001",heard="S E P",term="SEP"},
+                        new {id="T000002",heard="AT",term="AT"},new {id="T000002",heard="凭空捏造",term="凭空捏造"},
+                        new {id="T000003",heard="法兰德",term="FRAND"}
                     }}));
                 }
                 Must(name=="meeting_terminology","Unexpected term request.");
@@ -68,8 +68,70 @@ namespace Huiyi
             }
         }
 
+        private static void CheckTermPrefill(string root)
+        {
+            string dir=Path.Combine(root,"prefill");
+            var settings=new Preferences(Path.Combine(dir,"prefs.json"));
+            var bank=new TermBank(settings);
+            var tracks=new[]{new MeetingTrack{Id="mic",Label="Mic"}};
+            using (var archive=MeetingArchive.Create(dir,"对照表兼容",tracks))
+            {
+                archive.FinalizeRecording(1000);
+                archive.Knowledge=new MeetingKnowledge(archive,settings);
+                var draft=ExampleTranscript(2);
+                draft.Turns[0].Text="法兰德和 SXP，王明、甲方、爱立新。";
+                draft.Turns[1].Text="法兰德与爱立新。";
+                archive.ReplaceTranscript(draft);
+                var sheet=new TermTable(archive);
+                var name=sheet.Add("爱立新"); name.Hits[1].Use=false;
+                sheet.Add("王明");
+                sheet.Add("法兰德");
+                sheet.Save();
+                string path=Path.Combine(archive.Folder,"术语对照表.json");
+                var legacy=MeetingFiles.Read<TermTable.SavedSheet>(path);
+                MeetingFiles.WriteText(path,MeetingFiles.Encode(new {legacy.Source,
+                    Rows=legacy.Rows.Select(r=>new {r.Heard,Correction=r.Heard=="王明" ? "王铭" : "",r.Skipped}).ToArray()}));
+                sheet=new TermTable(archive);
+                name=sheet.Rows.Single(r=>r.Heard=="爱立新");
+                var person=sheet.Rows.Single(r=>r.Heard=="王明");
+                Must(!person.Automatic && !sheet.Recommend(person,"王鸣") && person.Correction=="王铭" &&
+                    !name.Hits[1].Use && sheet.Rows.All(r=>r.Correction.Length>0),"Legacy edits, exclusions or blank fields lost.");
+                Must(sheet.Recommend(name,"爱立信") && sheet.Recommend(sheet.Rows.Single(r=>r.Heard=="SXP"),"SEP"),
+                    "Existing rows could not receive suggestions.");
+                var keep=sheet.Add("甲方");
+                Must(keep.Correction=="甲方" && keep.Automatic,"Supplemented term was left blank.");
+                sheet.Save();
+                Must(archive.Transcript==draft && !bank.Read().Any(t=>t.Word=="爱立信"),"Saved proposal was already applied.");
+                sheet=new TermTable(archive);
+                Must(sheet.PendingCount==3 && sheet.Apply()==3 && archive.Transcript.Turns[0].Text=="法兰德和 SEP，王铭、甲方、爱立信。" &&
+                    archive.Transcript.Turns[1].Text==draft.Turns[1].Text,"Unexpected auto-replacement scope.");
+                Must(archive.Transcript.Proof.Findings.Count(f=>f.Manual)==1 &&
+                    bank.Read().Single(t=>t.Word=="爱立信").Level==TermLevel.Suggested &&
+                    bank.Read().Single(t=>t.Word=="王铭").Level==TermLevel.Fixed &&
+                    !bank.Read().Any(t=>t.Word=="甲方"),"Prefill incorrectly confirmed a term.");
+                var again=new TermTable(archive);
+                int version=archive.Transcript.Revision;
+                Must(again.PendingCount==0 && again.Apply()==0 && archive.Transcript.Revision==version,
+                    "An unchanged sheet created a spurious revision.");
+                again.Rows.Single(r=>r.Heard=="爱立新").Correction="爱立新";
+                again.Save();
+                Must(again.Apply(true)==1 && archive.Transcript.Turns[0].Text.EndsWith("爱立新。") &&
+                    archive.Transcript.Turns[0].RawText==draft.Turns[0].Text,"Explicit restore or original transcript lost.");
+            }
+            using (var next=MeetingArchive.Create(dir,"次日",tracks))
+            {
+                next.FinalizeRecording(1000);
+                next.Knowledge=new MeetingKnowledge(next,settings);
+                var draft=ExampleTranscript(1);
+                draft.Turns[0].Text="SXP 与爱立新。";
+                next.ReplaceTranscript(draft);
+                Must(draft.Turns[0].Text=="SEP 与爱立信。","Original acronym blocked the learned alias or one-off override leaked.");
+            }
+        }
+
         private static async Task TermSheetChecks(string root)
         {
+            CheckTermPrefill(root);
             var tracks=new[]{new MeetingTrack{Id="mic",Label="Mic"}};
             foreach (var service in new[]{Provider.OpenAI,Provider.DeepSeek})
             {
@@ -106,9 +168,16 @@ namespace Huiyi
                             var rows=list.Items.Cast<TermRow>().ToList();
                             Must(rows.Count(r=>r.Heard=="爱立新")==1 && rows.Any(r=>r.Heard=="王明") && rows.Any(r=>r.Heard=="法兰德")
                                 && !rows.Any(r=>r.Heard=="AT" || r.Heard=="凭空捏造"), "Invalid candidate screen: "+((TextBlock)window.FindName("Status")).Text);
+                            Must(rows.All(r=>r.Automatic && !String.IsNullOrWhiteSpace(r.Correction)) &&
+                                rows.Single(r=>r.Heard=="S E P").Correction=="SEP" && rows.Single(r=>r.Heard=="王明").Correction=="王明",
+                                "Missing proposal for existing acronym or new name.");
+                            foreach (var skip in rows.Where(r=>r.Heard=="S E P" || r.Heard=="法兰德"))
+                                skip.Hits.Single().Use=false;
                             var row=rows.Single(r=>r.Heard=="爱立新");
                             list.SelectedItem=row; list.ScrollIntoView(row); window.UpdateLayout();
                             var field=Descendants<TextBox>(list).Single(t=>t.DataContext==row);
+                            Must(field.Text=="爱立芯" && Descendants<TextBox>(list).Any(t=>t.Text=="SEP"),
+                                "AI proposal was not placed in the editable field.");
                             field.Text="爱立信";
                             var positions=(ListBox)window.FindName("Contexts");
                             window.UpdateLayout();

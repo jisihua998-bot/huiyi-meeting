@@ -94,12 +94,14 @@ namespace Huiyi
             }
         }
 
-        // Always locate against ASR text so repeated reviews cannot compound old guesses.
-        internal List<TermFinding> Corrections(List<MeetingTurn> turns, List<TermFinding> manual)
+        private static bool UncorrectedLabel(BankTerm term,string word)
         {
-            var edits=new List<TermFinding>();
-            string all=String.Join("\n",turns.Select(t=>t.RawText ?? t.Text));
-            var terms=Terms.Where(t=>t.Active).Concat(RecognizedCodes(all)).ToList();
+            return !term.Edited && (term.Origin=="逐字稿缩写" || term.Origin=="AI 提取") &&
+                String.Equals(term.Word,word,StringComparison.OrdinalIgnoreCase);
+        }
+
+        internal static Dictionary<string,BankTerm> Spellings(IEnumerable<BankTerm> terms)
+        {
             var mappings=new Dictionary<string,List<BankTerm>>(StringComparer.OrdinalIgnoreCase);
             Action<string,BankTerm> map=(word,t)=>{
                 if (word.Length<2 || word.Length>120 || !TerminologyClient.SafeReplacement(word,t.Word)) return;
@@ -117,6 +119,24 @@ namespace Huiyi
                     foreach (string sep in new[]{" ",".","-"}) map(String.Join(sep,t.Word.ToCharArray()),t);
                 }
             }
+            var result=new Dictionary<string,BankTerm>(StringComparer.OrdinalIgnoreCase);
+            foreach (var pair in mappings)
+            {
+                var pinned=pair.Value.Where(t=>t.Level==TermLevel.Fixed).ToList();
+                var targets=pinned.Count>0 ? pinned : pair.Value;
+                if (targets.Count>1 && pinned.Count==0)
+                    targets=targets.Where(t=>!UncorrectedLabel(t,pair.Key)).ToList();
+                if (targets.Count==1) result[pair.Key]=targets[0];
+            }
+            return result;
+        }
+
+        // Always locate against ASR text so repeated reviews cannot compound old guesses.
+        internal List<TermFinding> Corrections(List<MeetingTurn> turns, List<TermFinding> manual)
+        {
+            var edits=new List<TermFinding>();
+            string all=String.Join("\n",turns.Select(t=>t.RawText ?? t.Text));
+            var mappings=Spellings(Terms.Where(t=>t.Active).Concat(RecognizedCodes(all)));
             var blocked=manual.ToLookup(m=>m.Id);
             var chosen=mappings.Where(p=>TermBank.Locate(all,p.Key)>=0).OrderByDescending(p=>p.Key.Length).ToList();
             foreach (var turn in turns.Where(t=>!t.ManuallyConfirmed))
@@ -125,11 +145,7 @@ namespace Huiyi
                 var found=new List<TermFinding>(blocked[turn.Id]);
                 foreach (var pair in chosen)
                 {
-                    var targets=pair.Value;
-                    var pinned=targets.Where(t=>t.Level==TermLevel.Fixed).ToList();
-                    if (pinned.Count>0) targets=pinned;
-                    if (targets.Count!=1) continue;
-                    var target=targets[0];
+                    var target=pair.Value;
                     int offset=0;
                     while ((offset=TermBank.Locate(text,pair.Key,offset))>=0)
                     {
@@ -157,7 +173,8 @@ namespace Huiyi
             if (existing.Any(t=>!t.Active) || Terms.Any(t=>!t.Active && same(t.Word,proposal))) return false;
             var fixedTerms=existing.Where(t=>t.Level==TermLevel.Fixed).ToList();
             if (fixedTerms.Count!=0) return fixedTerms.Count==1 && proposal==fixedTerms[0].Word;
-            return existing.Count<=1;
+            // An abbreviation collected verbatim before correction isn't a competing alias.
+            return existing.Count(t=>!UncorrectedLabel(t,heard))<=1;
         }
         internal void FirstPass(MeetingTranscript fresh)
         {

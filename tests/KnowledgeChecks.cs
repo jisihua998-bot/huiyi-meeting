@@ -211,7 +211,10 @@ namespace Huiyi
                     {
                         await Task.Delay(70);
                         Snap(sheet.Window,Path.Combine(dir,"terms.png"));
-                        Must(Descendants<TextBlock>(sheet.Window).Any(x=>x.Text.Contains("已沿用 FerryPack")),"Missing adopted term override.");
+                        var fields=Descendants<TextBox>((ListBox)sheet.Window.FindName("Terms")).Where(t=>t.DataContext is TermRow).ToList();
+                        Must(fields.Any(t=>t.Text=="FerryPack" && ((TermRow)t.DataContext).Heard=="法锐包") &&
+                            fields.Any(t=>t.Text=="SEP") && !Descendants<TextBlock>(sheet.Window).Any(x=>x.Text.Contains("已沿用 FerryPack")),
+                            "Recommended writing should be editable in the right column.");
                     }
                     finally { sheet.Window.Close(); }
                     var table=new TermTable(next);

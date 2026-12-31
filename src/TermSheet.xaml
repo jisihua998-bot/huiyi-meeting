@@ -27,7 +27,7 @@
       <Grid>
         <Grid.ColumnDefinitions><ColumnDefinition Width="44*"/><ColumnDefinition Width="56*"/></Grid.ColumnDefinitions>
         <TextBlock x:Name="LeftHeader" Text="初次识别" Foreground="#265748" FontWeight="SemiBold"/>
-        <TextBlock Grid.Column="1" Text="正确写法" Foreground="#265748" FontWeight="SemiBold"/>
+        <TextBlock Grid.Column="1" Text="推荐写法（可修改）" Foreground="#265748" FontWeight="SemiBold"/>
       </Grid>
     </Border>
     <Grid Grid.Row="3" Margin="15,0">
@@ -58,12 +58,7 @@
               <Grid.ColumnDefinitions><ColumnDefinition Width="44*"/><ColumnDefinition Width="56*"/></Grid.ColumnDefinitions>
               <DockPanel Margin="2,0,15,0" VerticalAlignment="Center">
                 <TextBlock Text="{Binding CountText}" DockPanel.Dock="Right" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0"/>
-                <StackPanel>
-                  <TextBlock Text="{Binding Heard}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{StaticResource Ink}"/>
-                  <TextBlock Text="{Binding Advice}" TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource Teal}">
-                    <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers></Style></TextBlock.Style>
-                  </TextBlock>
-                </StackPanel>
+                <TextBlock Text="{Binding Heard}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{StaticResource Ink}" VerticalAlignment="Center"/>
               </DockPanel>
               <TextBox Grid.Column="1" Text="{Binding Correction,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}"
                        MaxLength="120" Padding="8,4" MinHeight="31" VerticalContentAlignment="Center" AutomationProperties.Name="{Binding Heard}"/>
@@ -93,7 +88,7 @@
     <TextBlock x:Name="Status" Grid.Row="6" Margin="17,9,17,9" FontSize="13" TextWrapping="Wrap" MaxHeight="54" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
     <DockPanel Grid.Row="7" Margin="15,0,15,14">
       <Button x:Name="Legacy" Content="旧版参考词…" DockPanel.Dock="Left" Style="{StaticResource TextAction}" ToolTip="打开旧版术语参考.txt，供 AI 校对参考。对照表中填写的改法优先。"/>
-      <CheckBox x:Name="OnlyHere" Content="仅改本场" VerticalAlignment="Center" Margin="6,0,0,0" ToolTip="勾选后不将本次人工改法沿用到其他会议"/>
+      <CheckBox x:Name="OnlyHere" Content="仅改本场" VerticalAlignment="Center" Margin="6,0,0,0" ToolTip="勾选后不将本次更新的改法沿用到其他会议"/>
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
         <Button x:Name="Close" Content="关闭" Padding="14,6" Margin="0,0,8,0"/>
         <Button x:Name="Save" Content="保存对照表" Margin="0,0,8,0" ToolTip="只保存本场会议的对应关系，不改变稿件。"/>

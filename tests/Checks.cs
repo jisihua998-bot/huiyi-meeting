@@ -359,6 +359,7 @@ namespace Huiyi
                     Environment.SetEnvironmentVariable("DEEPSEEK_API_KEY", null, EnvironmentVariableTarget.Process);
                     Audio(); TestPreferences(args[0]); ModelChecks(args[0]);
                     await MaterialChecks(args[0]);
+                    await CandidateRecommendationChecks(args[0]);
                     await KnowledgeChecks(args[0], Provider.OpenAI);
                     await KnowledgeChecks(args[0], Provider.DeepSeek);
                     await SuggestionChecks(args[0], Provider.OpenAI);

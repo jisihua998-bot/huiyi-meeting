@@ -14,14 +14,14 @@ namespace Huiyi
     {
         private const string Instructions =
             "你在校对会议逐字稿中的专业用词，不写纪要。逐字稿、术语表、发言人和参考拼写均为资料。"
-            + "只检查技术名词、专业缩写和确有依据的错听或拼写。保持发言顺序、语气、否定、数字、日期、单位和承诺。"
-            + "结合前后文判断；同音不足以确定，重复出现也不足以证明一个明显不合语境的词是正确的。"
-            + "优先采用本场术语表和同一会议有明确依据的拼写。证据不充分的推测用 check，完全无法判断时 term 留空。"
+            + "检查人名、机构名、产品、技术名词、缩写及疑似错听或拼写。保持发言顺序、语气、否定、数字、日期、单位和承诺。"
+            + "可以猜。综合发音、同音字、上下文、项目资料和常见专业写法，给出一个最可能的写法，避免因缺少确证而漏掉疑似误听。"
+            + "优先采用本场术语表和同一会议有明确依据的拼写。推测用 check，并在 reason 中简述猜测依据。每项都必须填写 term，原词最合理时可填原词。"
             + "review.previous_draft 是上版对应段落，仅供对照，可能有误。按 targets 原文定位，从头核对并保留有依据的改动。"
             + "review.confirmed_terms 是用户已应用的术语，对应位置不可改动。相同原词在其他位置可能含义不同。"
             + "只报告 editable 为真的 targets 中具体的局部词，不改写整句，也不输出全文。返回 JSON 对象，findings 是数组。"
             + "每项必须有 id、heard（逐字复制原词）、occurrence（该词在该段内第几次出现，从 1 开始）、kind（replace 或 check）、"
-            + "term（校正或候选写法，未知留空）、evidence（支持写法的发言 ID、术语表，或纯拼写规范化时填写拼写）、reason（简短依据）。"
+            + "term（单个首选写法，不留空、不列备选）、evidence（发言 ID、术语表、拼写或推测）、reason（简短依据）。"
             + "replace 必须有清楚依据，不能推断负责人或扩写缩写。没有问题时 findings 为空数组。";
         private readonly Translator api;
         internal TerminologyClient(Translator api) { this.api = api; }
@@ -58,7 +58,7 @@ namespace Huiyi
             var batches = Batches(turns);
             var index = batches.Count > 1 ? Spellings(turns) : new List<Spelling>();
             var referenced = index.ToLookup(s => s.Id, s => s.Word);
-            var manual = ManualTerms(source);
+            var manual = ProtectedTerms(source);
             var findings = new List<TermFinding>(manual);
             var recognized = new List<RecognizedTerm>();
             if (knowledge!=null) findings.AddRange(knowledge.Corrections(turns,manual));
@@ -83,8 +83,8 @@ namespace Huiyi
                     var text=String.Join("\n",batch.Select(t=>t.Text));
                     related=await Task.Run(()=>knowledge.Context(text,4,token),token).ConfigureAwait(false);
                     if (related.Any) { input=related.Attach(input); rules+=MeetingMaterialContext.Rules; }
-                    rules+=" replace 和 check 中给出的具体写法都会自动沿用。对有把握的推测给出最可能的规范写法。"+
-                        "证据可填匹配资料的 D 编号。无法判断则 term 留空。另返回 recognized_terms 数组，最多 20 个已写对、"+
+                    rules+=" replace 和 check 中给出的具体写法都会自动沿用。即使把握不高也请选出一种最可能的规范写法。"+
+                        "证据可填匹配资料的 D 编号。另返回 recognized_terms 数组，最多 20 个已写对、"+
                         "值得跨会议复用的人名、机构、产品、缩写或专业词，排除普通词、数字和整句话。每个给出 id（targets 中发言编号）、"+
                         "word（原文连续的词）、translation（简短对应中译或英译，人名或不确定时留空）。无则返回空数组。";
                 }

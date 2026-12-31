@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -33,16 +34,25 @@ namespace Huiyi
         }
     }
 
-    internal sealed class TermRow
+    internal sealed class TermRow : INotifyPropertyChanged
     {
         public string Heard { get; set; }
-        public string Advice { get; set; }
+        public event PropertyChangedEventHandler PropertyChanged;
+        internal bool Automatic=true;
+        internal bool HasAppliedSpelling;
+        internal bool Prefill(string word)
+        {
+            if (!Automatic || correction==word) return false;
+            correction=word;
+            if (PropertyChanged!=null) PropertyChanged(this,new PropertyChangedEventArgs("Correction"));
+            return true;
+        }
         internal Action Changed;
         private string correction;
         public string Correction
         {
             get { return correction; }
-            set { if (correction!=value) { correction=value; if (Changed!=null) Changed(); } }
+            set { if (correction!=value) { Automatic=false; correction=value; if (Changed!=null) Changed(); } }
         }
         public List<TermHit> Hits { get; set; }
         public string CountText { get { return Hits.Count + " 处"; } }
@@ -55,6 +65,8 @@ namespace Huiyi
         {
             public string Heard { get; set; }
             public string Correction { get; set; }
+            // Missing on older sheets. Only their non-empty values were user input.
+            public bool? Automatic { get; set; }
             public string[] Skipped { get; set; }
         }
         internal sealed class SavedSheet
@@ -66,6 +78,7 @@ namespace Huiyi
         internal readonly List<TermRow> Rows = new List<TermRow>();
         private readonly MeetingArchive archive;
         private readonly string path, source;
+        private readonly Dictionary<string,BankTerm> spellings;
         private string saved;
         internal bool HasSaved { get; private set; }
         private MeetingTranscript draft;
@@ -75,6 +88,8 @@ namespace Huiyi
         {
             this.archive = archive;
             draft = archive.Transcript;
+            spellings=archive.Knowledge==null ? new Dictionary<string,BankTerm>() :
+                MeetingKnowledge.Spellings(archive.Knowledge.Terms.Where(t=>t.Active));
             path = Path.Combine(archive.Folder, "术语对照表.json");
             source = MeetingFiles.Digest(MeetingFiles.Encode(draft.Turns.Select(t => new {t.Id,t.Track,t.StartMs,t.EndMs,raw=t.RawText ?? t.Text}).ToArray()));
             if (File.Exists(path))
@@ -87,7 +102,13 @@ namespace Huiyi
                     {
                         var row = Add(pair.Heard);
                         if (row == null) continue;
-                        row.Correction = pair.Correction ?? "";
+                        if (pair.Automatic ?? String.IsNullOrWhiteSpace(pair.Correction))
+                            Recommend(row,pair.Correction);
+                        else
+                        {
+                            row.Correction=pair.Correction ?? "";
+                            row.Automatic=false;
+                        }
                         foreach (var hit in row.Hits)
                             if (pair.Skipped != null && pair.Skipped.Contains(hit.Key)) hit.Use = false;
                     }
@@ -97,20 +118,34 @@ namespace Huiyi
             {
                 foreach (var group in draft.Proof.Findings.GroupBy(f=>f.Heard))
                 {
-                    var row = Add(group.Key);
-                    bool fromSheet=row==null;
-                    if (fromSheet) row=Rows.FirstOrDefault(r=>r.Heard==group.Key);
-                    if (row == null) continue;
-                    var appliedWord=group.FirstOrDefault(f=>f.Applied && !f.Manual);
-                    if (appliedWord!=null) row.Advice="已沿用 "+appliedWord.Term+"  ·  填原词可恢复";
-                    else if (group.Any(f=>!f.Applied && !String.IsNullOrEmpty(f.Term))) row.Advice="候选 "+group.First(f=>!f.Applied && !String.IsNullOrEmpty(f.Term)).Term;
-                    if (fromSheet) continue;
-                    var applied = group.Where(f=>f.Manual).ToList();
-                    if (applied.Count == 0) continue;
-                    row.Correction = applied[0].Term;
-                    foreach (var hit in row.Hits)
-                        hit.Use = hit.Editable && applied.Any(f => f.Id==hit.Turn.Id && f.Occurrence==hit.Number && f.Term==row.Correction);
+                    var row=Add(group.Key) ?? Rows.FirstOrDefault(r=>r.Heard==group.Key);
+                    if (row==null || !row.Automatic) continue;
+                    var manual=group.Where(f=>f.Manual && f.Applied).ToList();
+                    if (manual.Count>0)
+                    {
+                        row.Correction=manual[0].Term;
+                        row.Automatic=false;
+                        foreach (var hit in row.Hits)
+                            hit.Use=hit.Use && manual.Any(f=>f.Id==hit.Turn.Id && f.Occurrence==hit.Number && f.Term==row.Correction);
+                        continue;
+                    }
+                    var applied=group.Where(f=>f.Applied).ToList();
+                    var choices=(applied.Count>0 ? applied.AsEnumerable() : group)
+                        .Where(f=>Accepts(row.Heard,f.Term)).GroupBy(f=>f.Term)
+                        .OrderByDescending(g=>g.Count()).Select(g=>g.Key).ToList();
+                    if (applied.Count>0)
+                    {
+                        row.HasAppliedSpelling=true;
+                        row.Prefill(choices.FirstOrDefault() ?? row.Heard);
+                        // Preserve different spellings for separate occurrences of a homonym.
+                        foreach (var hit in row.Hits)
+                            if (applied.Any(f=>f.Id==hit.Turn.Id && f.Occurrence==hit.Number && f.Term!=row.Correction))
+                                hit.Use=false;
+                    }
+                    else if (row.Correction==row.Heard) Recommend(row,choices.FirstOrDefault());
                 }
+                if (draft.Proof.Recognized!=null)
+                    foreach (var term in draft.Proof.Recognized.Where(t=>t!=null)) Add(term.Word);
             }
             var codes = new Regex(@"(?<![a-zA-Z0-9])(?:[A-Z]\s+){1,6}[A-Z](?![a-zA-Z0-9])|(?<![a-zA-Z0-9])[a-zA-Z0-9]+(?:[._/-][a-zA-Z0-9]+)*(?![a-zA-Z0-9])");
             foreach (var code in draft.Turns.SelectMany(t=>codes.Matches(t.RawText ?? t.Text).Cast<Match>())
@@ -134,7 +169,9 @@ namespace Huiyi
         {
             heard = (heard ?? "").Trim();
             if (heard.Length==0 || heard.Length>120 || heard.Any(Char.IsControl) || !seen.Add(heard)) return null;
-            var row = new TermRow {Heard=heard, Correction="", Hits=new List<TermHit>()};
+            var row = new TermRow {Heard=heard, Hits=new List<TermHit>()};
+            BankTerm known;
+            row.Prefill(spellings.TryGetValue(heard,out known) && Accepts(heard,known.Word) ? known.Word : heard);
             foreach (var turn in draft.Turns)
             {
                 string text = turn.RawText ?? turn.Text;
@@ -152,10 +189,26 @@ namespace Huiyi
             return row;
         }
 
+        private bool Accepts(string heard,string term)
+        {
+            return !String.IsNullOrWhiteSpace(term) && !term.Any(Char.IsControl) && term.Any(Char.IsLetter) &&
+                heard.Any(Char.IsLetter) && TerminologyClient.SafeReplacement(heard,term) &&
+                (archive.Knowledge==null || archive.Knowledge.MayAdopt(heard,term));
+        }
+
+        internal bool Recommend(TermRow row,string term)
+        {
+            if (!row.Automatic || row.HasAppliedSpelling || !Accepts(row.Heard,term)) return false;
+            BankTerm known;
+            if (spellings.TryGetValue(row.Heard,out known) && known.Level==TermLevel.Fixed) return false;
+            if (term==row.Heard && row.Correction!=row.Heard) return false;
+            return row.Prefill(term);
+        }
+
         private string Encode()
         {
             return MeetingFiles.Encode(new SavedSheet {Source=source, Rows=Rows.Select(r=>new SavedPair {
-                Heard=r.Heard, Correction=(r.Correction ?? "").Trim(), Skipped=r.Hits.Where(h=>!h.Use).Select(h=>h.Key).ToArray()
+                Heard=r.Heard, Correction=(r.Correction ?? "").Trim(), Automatic=r.Automatic, Skipped=r.Hits.Where(h=>!h.Use).Select(h=>h.Key).ToArray()
             }).ToList()});
         }
 
@@ -195,6 +248,48 @@ namespace Huiyi
             return raw;
         }
 
+        // Prefills are suggestions, not user confirmations. An unchanged fallback cannot undo the reviewed text.
+        private List<TermFinding> Plan(bool localOnly)
+        {
+            var prior=draft.Proof==null ? new List<TermFinding>() : draft.Proof.Findings;
+            var byId=prior.ToLookup(f=>f.Id);
+            var located=new HashSet<string>();
+            var edits = new List<TermFinding>();
+            foreach (var row in Rows)
+            {
+                string term = (row.Correction ?? "").Trim();
+                if (term.Length==0 || (row.Automatic && (term==row.Heard || !Accepts(row.Heard,term)))) continue;
+                if (term.Length>120 || term.Any(Char.IsControl)) throw new MeetingError("请检查「"+row.Heard+"」的正确写法。");
+                foreach (var hit in row.Hits.Where(h=>h.Use && h.Editable))
+                {
+                    var edit = new TermFinding {Id=hit.Turn.Id, Offset=hit.Offset, Heard=row.Heard, Occurrence=hit.Number,
+                        Applied=true, Manual=!row.Automatic, Term=term, ThisMeetingOnly=localOnly,
+                        Evidence="本场术语对照表", Reason=row.Automatic ? "沿用推荐写法" : "人工指定写法"};
+                    if (byId[edit.Id].Any(f=>f.Manual && f.Heard==edit.Heard && f.Occurrence==edit.Occurrence && f.Term==term)) continue;
+                    if (row.Automatic)
+                    {
+                        var raw=hit.Turn.RawText ?? hit.Turn.Text;
+                        if (located.Add(edit.Id))
+                            foreach (var existing in byId[edit.Id]) existing.Offset=Offset(raw,existing);
+                        if (byId[edit.Id].Any(f=>Intersects(edit,f) && (f.Applied || f.Heard!=edit.Heard))) continue;
+                    }
+                    edits.Add(edit);
+                }
+            }
+            // Explicit edits win over overlapping suggestions. Two explicit edits are checked in Apply.
+            var planned=new List<TermFinding>();
+            foreach (var group in edits.GroupBy(f=>f.Id))
+            {
+                var here=group.Where(f=>f.Manual).ToList();
+                foreach (var guess in group.Where(f=>!f.Manual).OrderByDescending(f=>f.Heard.Length))
+                    if (!here.Any(f=>Intersects(f,guess))) here.Add(guess);
+                planned.AddRange(here);
+            }
+            return planned;
+        }
+
+        internal int PendingCount { get { return Plan(false).Count; } }
+
         internal int Apply(bool localOnly=false)
         {
             if (Dirty || !File.Exists(path) || File.ReadAllText(path)!=saved)
@@ -203,19 +298,7 @@ namespace Huiyi
             var old = draft.Proof;
             var findings = old == null ? new List<TermFinding>() : old.Findings.ToList();
             var original = draft.Turns.ToDictionary(t=>t.Id);
-            var edits = new List<TermFinding>();
-            foreach (var row in Rows)
-            {
-                string term = (row.Correction ?? "").Trim();
-                if (term.Length==0) continue;
-                if (term.Length>120 || term.Any(Char.IsControl)) throw new MeetingError("请检查「"+row.Heard+"」的正确写法。");
-                foreach (var hit in row.Hits.Where(h=>h.Use && h.Editable))
-                {
-                    var edit = new TermFinding {Id=hit.Turn.Id, Offset=hit.Offset, Heard=row.Heard, Occurrence=hit.Number,
-                        Applied=true, Manual=true, Term=term, ThisMeetingOnly=localOnly, Evidence="本场术语对照表", Reason="人工指定写法"};
-                    edits.Add(edit);
-                }
-            }
+            var edits=Plan(localOnly);
             var changed = new Dictionary<string,MeetingTurn>();
             int count=0;
             foreach (var group in edits.GroupBy(e=>e.Id))
@@ -225,12 +308,10 @@ namespace Huiyi
                 string raw=turn.RawText ?? turn.Text;
                 var prior=findings.Where(f=>f.Id==turn.Id).ToList();
                 foreach (var f in prior) f.Offset=Offset(raw,f);
-                var ordered=group.OrderBy(e=>e.Offset).ToList();
-                for (int i=1; i<ordered.Count; i++)
-                    if (Intersects(ordered[i-1],ordered[i]))
-                        throw new MeetingError(turn.TimeLabel+" 的「"+ordered[i-1].Heard+"」与「"+ordered[i].Heard+"」重叠，请只选其中一个。");
-                var updates=ordered.Where(e=>!prior.Any(f=>f.Manual && f.Offset==e.Offset && f.Heard==e.Heard && f.Term==e.Term)).ToList();
-                if (updates.Count==0) continue;
+                var updates=group.OrderBy(e=>e.Offset).ToList();
+                for (int i=1; i<updates.Count; i++)
+                    if (Intersects(updates[i-1],updates[i]))
+                        throw new MeetingError(turn.TimeLabel+" 的「"+updates[i-1].Heard+"」与「"+updates[i].Heard+"」重叠，请只选其中一个。");
                 if (Render(raw,prior)!=turn.Text)
                     throw new MeetingError(turn.TimeLabel+" 的现稿与校对记录不一致，已停止更新，请先核对这段原话。");
                 findings.RemoveAll(f=>f.Id==turn.Id && updates.Any(e=>Intersects(e,f)));
@@ -252,6 +333,8 @@ namespace Huiyi
                 LegacySource=draft.LegacySource, Proof=review, Turns=draft.Turns.Select(t=>changed.ContainsKey(t.Id) ? changed[t.Id] : t).ToList()
             });
             draft=archive.Transcript;
+            foreach (var row in Rows)
+                if (row.Automatic && edits.Any(e=>e.Heard==row.Heard)) row.HasAppliedSpelling=true;
             foreach (var hit in Rows.SelectMany(r=>r.Hits))
                 if (changed.ContainsKey(hit.Turn.Id)) hit.Turn=changed[hit.Turn.Id];
             return count;
