@@ -54,23 +54,53 @@
         </ListBox.ItemContainerStyle>
         <ListBox.ItemTemplate>
           <DataTemplate>
-            <Grid Margin="10,5">
-              <Grid.ColumnDefinitions><ColumnDefinition Width="44*"/><ColumnDefinition Width="56*"/></Grid.ColumnDefinitions>
-              <DockPanel Margin="2,0,15,0" VerticalAlignment="Center">
-                <TextBlock Text="{Binding CountText}" DockPanel.Dock="Right" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0"/>
-                <TextBlock Text="{Binding Heard}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{StaticResource Ink}" VerticalAlignment="Center"/>
-              </DockPanel>
-              <TextBox Grid.Column="1" Text="{Binding Correction,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}"
-                       MaxLength="120" Padding="8,4" MinHeight="31" VerticalContentAlignment="Center" AutomationProperties.Name="{Binding Heard}"/>
-            </Grid>
+            <StackPanel>
+              <Border Background="#EAF3ED" Padding="12,6" BorderBrush="#D8E8DE" BorderThickness="0,1,0,1">
+                <Border.Style>
+                  <Style TargetType="Border">
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding GroupTitle}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </Border.Style>
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Right" Text="{Binding GroupCount}" Foreground="#4B7066" FontSize="12" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                  <TextBlock Text="{Binding GroupTitle}" TextTrimming="CharacterEllipsis" Foreground="#165848" FontWeight="SemiBold" FontSize="14"/>
+                </DockPanel>
+              </Border>
+              <Border BorderThickness="3,0,0,0">
+                <Border.Style>
+                  <Style TargetType="Border">
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding Grouped}" Value="True"><Setter Property="BorderBrush" Value="#71AC95"/></DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </Border.Style>
+                <Grid Margin="8,4,10,4">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="44*"/><ColumnDefinition Width="56*"/></Grid.ColumnDefinitions>
+                  <DockPanel Margin="2,0,15,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding CountText}" DockPanel.Dock="Right" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                    <TextBlock Text="{Binding Heard}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{StaticResource Ink}" VerticalAlignment="Center"/>
+                  </DockPanel>
+                  <TextBox Grid.Column="1" Text="{Binding Correction,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}"
+                           MaxLength="120" Padding="8,4" MinHeight="31" VerticalContentAlignment="Center" AutomationProperties.Name="{Binding Heard}"/>
+                </Grid>
+              </Border>
+            </StackPanel>
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>
       <TextBlock x:Name="Empty" Margin="14" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource Muted}" TextWrapping="Wrap" IsHitTestVisible="False"/>
     </Grid>
     <DockPanel Grid.Row="4" Margin="17,10,17,7">
-      <TextBlock Text="原句和时间" Style="{StaticResource Label}"/>
-      <TextBlock Text="仅更新勾选的位置，已人工确认的整句会保留" Foreground="{StaticResource Muted}" TextAlignment="Right" FontSize="12"/>
+      <TextBlock Text="原句和时间" Style="{StaticResource Label}" VerticalAlignment="Center"/>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Height="26">
+        <TextBlock x:Name="ContextRule" Text="仅更新勾选的位置，已人工确认的整句会保留" Foreground="{StaticResource Muted}" VerticalAlignment="Center" FontSize="12"/>
+        <Button x:Name="Unify" Style="{StaticResource TextAction}" Content="本簇沿用此写法" Visibility="Collapsed"
+                ToolTip="用当前行的写法填写同簇其他可改的推荐。保留已手改的词和原句勾选，保存并更新后才改稿。"/>
+        <Button x:Name="Separate" Style="{StaticResource TextAction}" Content="单独列出" Visibility="Collapsed" Margin="8,0,0,0"
+                ToolTip="切换当前原词是否自动归簇，保存后记住这次选择。"/>
+      </StackPanel>
     </DockPanel>
     <Grid Grid.Row="5" Margin="15,0">
       <ListBox x:Name="Contexts" Background="White" BorderBrush="{StaticResource Rule}" HorizontalContentAlignment="Stretch"

@@ -39,6 +39,7 @@ namespace Huiyi
             terms=Get<ListBox>("Terms"); contexts=Get<ListBox>("Contexts"); search=Get<TextBox>("Search");
             terms.SelectionChanged += delegate {
                 var current=terms.SelectedItem as TermRow;
+                GroupActions(current);
                 contexts.ItemsSource=current==null ? null : current.Hits;
                 Get<TextBlock>("ContextHelp").Visibility=current==null ? Visibility.Visible : Visibility.Collapsed;
                 if (contexts.Items.Count>0) contexts.ScrollIntoView(contexts.Items[0]);
@@ -51,6 +52,22 @@ namespace Huiyi
             search.PreviewKeyDown += (s,e) => { if (e.Key==Key.Enter) { e.Handled=true; Add(); } };
             Get<Button>("Add").Click += delegate { Add(); };
             Get<Button>("Save").Click += delegate { Save(); };
+            Get<Button>("Separate").Click += delegate {
+                var row=terms.SelectedItem as TermRow;
+                if (row==null || work!=null) return;
+                row.Separate=!row.Separate;
+                Changed();
+                table.Regroup();
+                Filter(row);
+                Message(row.Separate ? "已将「"+row.Heard+"」单独列出。保存对照表后记住这次选择。" : "已恢复自动归簇。请保存对照表。");
+            };
+            Get<Button>("Unify").Click += delegate {
+                var row=terms.SelectedItem as TermRow;
+                if (row==null || work!=null) return;
+                int changed=table.Unify(row);
+                Message(changed>0 ? "已把本簇另 "+changed+" 行填为「"+row.Correction.Trim()+"」。保存并更新后生效。" :
+                    "没有其他可统一的推荐。已手改、未勾选及受保护的写法会保留。");
+            };
             Get<Button>("Update").Click += delegate { Apply(); };
             Get<Button>("Extract").Click += async delegate { await Extract(); };
             Get<Button>("Legacy").Click += delegate {
@@ -75,7 +92,7 @@ namespace Huiyi
             Get<TextBlock>("ContextHelp").Visibility=terms.SelectedItem==null ? Visibility.Visible : Visibility.Collapsed;
             Get<Button>("Update").IsEnabled=table.HasSaved && table.PendingCount>0;
             Hint();
-            Message("右栏已预填，可直接改。点「AI 提取术语」让模型结合上下文推测。保存后再更新逐字稿。");
+            Message("同一术语的写法排在一起，保存后重新归簇。右栏可以修改，点「更新逐字稿」才会改稿。");
         }
 
         internal static void OpenReferences(MeetingArchive archive)
@@ -108,27 +125,42 @@ namespace Huiyi
             status.Foreground=error ? Brushes.Sienna : (Brush)Window.FindResource("Muted");
         }
 
+        private void GroupActions(TermRow row)
+        {
+            bool grouped=row!=null && row.Grouped;
+            var separate=Get<Button>("Separate");
+            separate.Content=row!=null && row.Separate ? "恢复归簇" : "单独列出";
+            separate.Visibility=grouped || (row!=null && row.Separate) ? Visibility.Visible : Visibility.Collapsed;
+            Get<Button>("Unify").Visibility=grouped ? Visibility.Visible : Visibility.Collapsed;
+            Get<TextBlock>("ContextRule").Visibility=separate.Visibility==Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+        }
+
         private void Filter(TermRow prefer=null)
         {
             string text=search.Text.Trim();
-            var rows=table.Rows.Where(r=>r.Heard.IndexOf(text,StringComparison.OrdinalIgnoreCase)>=0 ||
-                (r.Correction ?? "").IndexOf(text,StringComparison.OrdinalIgnoreCase)>=0).ToList();
+            var groups=table.Rows.Select(r=>r.Cluster).Distinct().Where(g=>g.Matches(text)).ToList();
+            TermCluster.Headings(groups);
+            var rows=groups.SelectMany(g=>g.Members).ToList();
             terms.ItemsSource=rows;
-            Get<TextBlock>("LeftHeader").Text="初次识别   ·   "+rows.Count+" 个词";
+            int count=groups.Count(g=>g.Members.Count>1);
+            Get<TextBlock>("LeftHeader").Text="初次识别   ·   "+rows.Count+" 个词"+(count==0 ? "" : "   ·   "+count+" 簇");
             Get<TextBlock>("Empty").Text=rows.Count!=0 ? "" : text.Length>0 ? "没有匹配项，可输入原稿中的词并点「补充原词」。"
                 : "点击「AI 提取术语」，或在搜索框中输入原词并补充。";
             if (rows.Count>0)
             {
-                terms.SelectedItem=rows.Contains(prefer) ? prefer : rows[0];
+                var match=rows.FirstOrDefault(r=>r.Heard.IndexOf(text,StringComparison.OrdinalIgnoreCase)>=0 ||
+                    (r.Correction ?? "").IndexOf(text,StringComparison.OrdinalIgnoreCase)>=0);
+                terms.SelectedItem=rows.Contains(prefer) ? prefer : (match ?? rows[0]);
                 terms.ScrollIntoView(terms.SelectedItem);
             }
+            GroupActions(terms.SelectedItem as TermRow);
         }
 
         private void Add()
         {
             string word=search.Text.Trim();
             var row=table.Add(word);
-            if (row!=null) {Observe(row); Changed();}
+            if (row!=null) {Observe(row); Changed(); table.Regroup();}
             else row=table.Rows.FirstOrDefault(r=>r.Heard==word);
             if (row==null) {Message("请逐字输入原始逐字稿里出现的词，保留大小写和空格。",true);return;}
             search.Clear(); Filter(row);
@@ -138,7 +170,9 @@ namespace Huiyi
         {
             try
             {
+                var selected=terms.SelectedItem as TermRow;
                 table.Save();
+                Filter(selected);
                 int places=table.PendingCount;
                 Get<Button>("Update").IsEnabled=places>0;
                 Message(places>0 ? "对照表已保存。点「更新逐字稿」将修改 "+places+" 处，含筛选隐藏的行。" :
@@ -162,7 +196,7 @@ namespace Huiyi
 
         private void EnableEditing(bool enabled)
         {
-            foreach (var name in new[] {"Add","Legacy","Search","Save","Terms","Contexts"})
+            foreach (var name in new[] {"Add","Legacy","Search","Save","Terms","Contexts","Separate","Unify"})
                 Get<FrameworkElement>(name).IsEnabled=enabled;
             Get<Button>("Extract").Content=enabled ? "AI 提取术语" : "取消提取";
         }
@@ -180,7 +214,8 @@ namespace Huiyi
             try
             {
                 var progress=new Progress<string>(s=>{if (work==current) Message(s);});
-                var requested=table.Rows.Where(r=>r.Automatic && !r.HasAppliedSpelling).Select(r=>r.Heard).ToArray();
+                var requested=table.Rows.Where(r=>r.Automatic)
+                    .Select(r=>r.Heard).OrderBy(w=>w,StringComparer.Ordinal).ToArray();
                 var result=await client.RecommendationsAsync(archive,settings.Active,((IProgress<string>)progress).Report,current.Token,requested);
                 current.Token.ThrowIfCancellationRequested();
                 int added=0, revised=0;
@@ -193,11 +228,19 @@ namespace Huiyi
                     else row=table.Rows.FirstOrDefault(r=>r.Heard==term.Heard);
                     if (row==null) continue;
                     bool changed=table.Recommend(row,term.Term);
+                    if (row.Automatic && term.Cluster.Length>0 && term.Cluster!=row.ClusterHint)
+                    {
+                        row.ClusterHint=term.Cluster;
+                        changed=true;
+                    }
                     if (!isNew && changed) revised++;
                     if (first==null && (isNew || changed)) first=row;
                 }
-                if (first!=null) { ready=false; search.Clear(); Filter(first); }
-                Message(first!=null ? "新增 "+added+" 个词，更新 "+revised+" 个已有推荐。右栏可以直接修改，保存后再更新逐字稿。" :
+                table.Regroup();
+                if (first!=null) search.Clear();
+                Filter(first ?? terms.SelectedItem as TermRow);
+                ready=table.HasSaved && !table.Dirty && table.PendingCount>0;
+                Message(first!=null ? "新增 "+added+" 个词，更新 "+revised+" 个已有推荐或归簇。保存后再更新逐字稿。" :
                     "本轮没有新增或变更的推荐。可在搜索框补充原词。");
             }
             catch (OperationCanceledException) { Message("已取消提取，原有对照表未变。"); }

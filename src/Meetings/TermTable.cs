@@ -40,6 +40,18 @@ namespace Huiyi
         public event PropertyChangedEventHandler PropertyChanged;
         internal bool Automatic=true;
         internal bool HasAppliedSpelling;
+        internal string ClusterHint="";
+        internal bool Separate;
+        internal TermCluster Cluster;
+        public string GroupTitle { get; private set; }
+        public string GroupCount { get; private set; }
+        public bool Grouped { get { return Cluster!=null && Cluster.Members.Count>1; } }
+        internal void SetHeading(string title,string count)
+        {
+            GroupTitle=title;
+            GroupCount=count;
+            if (PropertyChanged!=null) PropertyChanged(this,new PropertyChangedEventArgs(""));
+        }
         internal bool Prefill(string word)
         {
             if (!Automatic || correction==word) return false;
@@ -52,7 +64,14 @@ namespace Huiyi
         public string Correction
         {
             get { return correction; }
-            set { if (correction!=value) { Automatic=false; correction=value; if (Changed!=null) Changed(); } }
+            set
+            {
+                if (correction==value) return;
+                Automatic=false;
+                correction=value;
+                if (PropertyChanged!=null) PropertyChanged(this,new PropertyChangedEventArgs("Correction"));
+                if (Changed!=null) Changed();
+            }
         }
         public List<TermHit> Hits { get; set; }
         public string CountText { get { return Hits.Count + " 处"; } }
@@ -67,6 +86,8 @@ namespace Huiyi
             public string Correction { get; set; }
             // Missing on older sheets. Only their non-empty values were user input.
             public bool? Automatic { get; set; }
+            public string Cluster { get; set; }
+            public bool Separate { get; set; }
             public string[] Skipped { get; set; }
         }
         internal sealed class SavedSheet
@@ -102,6 +123,8 @@ namespace Huiyi
                     {
                         var row = Add(pair.Heard);
                         if (row == null) continue;
+                        row.ClusterHint=pair.Cluster ?? "";
+                        row.Separate=pair.Separate;
                         if (pair.Automatic ?? String.IsNullOrWhiteSpace(pair.Correction))
                             Recommend(row,pair.Correction);
                         else
@@ -152,6 +175,7 @@ namespace Huiyi
                 .Select(m=>m.Value).Where(s=>s.Length>1 && s.Length<=40 && (s.Count(Char.IsUpper)>=2 ||
                     (s.Any(Char.IsDigit) && s.Any(Char.IsLetter)))).GroupBy(s=>s)
                 .OrderByDescending(g=>g.Count()).Take(160)) Add(code.Key);
+            Regroup();
             saved = Encode();
             HasSaved = File.Exists(path) && File.ReadAllText(path)==saved;
         }
@@ -205,10 +229,26 @@ namespace Huiyi
             return row.Prefill(term);
         }
 
+        internal void Regroup()
+        {
+            TermCluster.Arrange(Rows,archive.Knowledge==null ? Enumerable.Empty<BankTerm>() : archive.Knowledge.Terms);
+        }
+
+        internal int Unify(TermRow source)
+        {
+            string value=(source.Correction ?? "").Trim();
+            if (value.Length==0 || !source.Grouped) return 0;
+            var targets=source.Cluster.Members.Where(row=>row!=source && row.Automatic && row.Correction!=value &&
+                row.Hits.Any(h=>h.Use && h.Editable) && Accepts(row.Heard,value)).ToList();
+            foreach (var row in targets) row.Correction=value;
+            return targets.Count;
+        }
+
         private string Encode()
         {
             return MeetingFiles.Encode(new SavedSheet {Source=source, Rows=Rows.Select(r=>new SavedPair {
-                Heard=r.Heard, Correction=(r.Correction ?? "").Trim(), Automatic=r.Automatic, Skipped=r.Hits.Where(h=>!h.Use).Select(h=>h.Key).ToArray()
+                Heard=r.Heard, Correction=(r.Correction ?? "").Trim(), Automatic=r.Automatic,
+                Cluster=r.ClusterHint, Separate=r.Separate, Skipped=r.Hits.Where(h=>!h.Use).Select(h=>h.Key).ToArray()
             }).ToList()});
         }
 
@@ -217,6 +257,7 @@ namespace Huiyi
         internal void Save()
         {
             if (archive.Transcript != draft) throw new MeetingError("逐字稿已经变化，请重新打开术语对照表。");
+            Regroup();
             string text = Encode();
             archive.WriteChanged(path, text);
             saved = text;
